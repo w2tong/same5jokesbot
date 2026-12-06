@@ -1,21 +1,32 @@
-import { AutocompleteInteraction, ChatInputCommandInteraction, GuildMember, SlashCommandBuilder } from 'discord.js';
+import { AutocompleteInteraction, ChatInputCommandInteraction, GuildMember, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { joinVoicePlayAudio } from '../voice';
 import audio from '../util/audioFileMap';
 
-function execute(interaction: ChatInputCommandInteraction) {
-    if (interaction.member instanceof GuildMember) {
-        const audio = interaction.options.getString('audio') ?? '';
-        const reply = interaction.member.voice ? `Playing ${audio}.` : 'You are not in a voice channel.';
-        void interaction.reply({ content: reply, ephemeral: true });
-        joinVoicePlayAudio(interaction, audio);
+async function execute(interaction: ChatInputCommandInteraction) {
+    const { member } = interaction;
+
+    if (!(member instanceof GuildMember) || !member.voice.channel) {
+        await interaction.reply({
+            content: 'You are not in a voice channel.',
+            flags: MessageFlags.Ephemeral
+        });
+        return;
     }
+
+    const audio = interaction.options.getString('audio', true);
+
+    await interaction.reply({
+        content: `Playing ${audio}.`,
+        flags: MessageFlags.Ephemeral
+    });
+    joinVoicePlayAudio(interaction, audio);
 }
 
 async function autocomplete(interaction: AutocompleteInteraction) {
     const focusedValue = interaction.options.getFocused().toLowerCase();
     const choices = [];
     for (const [name, value] of Object.entries(audio)) {
-        choices.push({name, value});
+        choices.push({ name, value });
     }
     const filtered = choices.filter(choice => choice.name.toLowerCase().includes(focusedValue));
     await interaction.respond(
