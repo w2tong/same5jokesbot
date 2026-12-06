@@ -4,7 +4,7 @@ import { CringePointsUpdate, getAllUserCringePoints, houseUserTransfer } from '.
 import { MessageEmbedLimit, UsersPerEmbed, emptyEmbedFieldInline, fetchChannel } from './util/discordUtil';
 import { ProfitType, ProfitsUpdate, updateProfits } from './sql/tables/profits';
 
-const dailyTaxBracket: {[key: number]: number} = {
+const dailyTaxBracket: { [key: number]: number; } = {
     0: 0,
     100_000: 0,
     250_000: 0.01,
@@ -34,16 +34,16 @@ function calculateDailyTax(points: number) {
     let taxes = 0;
     for (let i = 1; i < taxBrackets.length; i++) {
         if (points <= taxBrackets[i]) {
-            taxes += (points - taxBrackets[i-1]) * dailyTaxBracket[taxBrackets[i]];
+            taxes += (points - taxBrackets[i - 1]) * dailyTaxBracket[taxBrackets[i]];
             break;
         }
-        taxes += (taxBrackets[i] - taxBrackets[i-1]) * dailyTaxBracket[taxBrackets[i]];
+        taxes += (taxBrackets[i] - taxBrackets[i - 1]) * dailyTaxBracket[taxBrackets[i]];
     }
     return Math.floor(taxes);
 }
 
 function createTaxesResponse(taxesTotal: number, userIds: string[], balances: string[], newBalances: string[]): MessageCreateOptions[] {
-    if (userIds.length === 0 || balances.length === 0 || newBalances.length === 0) return [{content: 'No taxes today.'}];
+    if (userIds.length === 0 || balances.length === 0 || newBalances.length === 0) return [{ content: 'No taxes today.' }];
 
     const embeds = [];
     for (let i = 0; i < userIds.length; i += UsersPerEmbed) {
@@ -54,29 +54,29 @@ function createTaxesResponse(taxesTotal: number, userIds: string[], balances: st
                 .addFields(
                     emptyEmbedFieldInline,
                     emptyEmbedFieldInline,
-                    {name: 'Taxes Total', value: taxesTotal.toLocaleString(), inline: true}
+                    { name: 'Taxes Total', value: taxesTotal.toLocaleString(), inline: true }
                 );
         }
 
         const endIndex = i + UsersPerEmbed;
         embed.addFields(
-            {name: 'User', value: userIds.slice(i, endIndex).map(id => userMention(id)).join('\n'), inline: true},
-            {name: 'Balance', value: balances.slice(i, endIndex).join('\n'), inline: true},
-            {name: 'New Balance', value: newBalances.slice(i, endIndex).join('\n'), inline: true}
+            { name: 'User', value: userIds.slice(i, endIndex).map(id => userMention(id)).join('\n'), inline: true },
+            { name: 'Balance', value: balances.slice(i, endIndex).join('\n'), inline: true },
+            { name: 'New Balance', value: newBalances.slice(i, endIndex).join('\n'), inline: true }
         );
         embeds.push(embed);
     }
 
     const msgs: MessageCreateOptions[] = [];
     for (let i = 0; i < embeds.length; i += MessageEmbedLimit) {
-        msgs.push({embeds: embeds.slice(i, i + MessageEmbedLimit)});
+        msgs.push({ embeds: embeds.slice(i, i + MessageEmbedLimit) });
     }
-    
+
     return msgs;
 }
 
 function createWelfareResponse(welfareTotal: number, userIds: string[], balances: string[], newBalances: string[]): MessageCreateOptions[] {
-    if (userIds.length === 0 || balances.length === 0 || newBalances.length === 0) return [{content: 'No welfare today.'}];
+    if (userIds.length === 0 || balances.length === 0 || newBalances.length === 0) return [{ content: 'No welfare today.' }];
 
     const embeds = [];
     for (let i = 0; i < userIds.length; i += UsersPerEmbed) {
@@ -87,22 +87,22 @@ function createWelfareResponse(welfareTotal: number, userIds: string[], balances
                 .addFields(
                     emptyEmbedFieldInline,
                     emptyEmbedFieldInline,
-                    {name: 'Welfare Total', value: welfareTotal.toLocaleString(), inline: true}
+                    { name: 'Welfare Total', value: welfareTotal.toLocaleString(), inline: true }
                 );
         }
 
         const endIndex = i + UsersPerEmbed;
         embed.addFields(
-            {name: 'User', value: userIds.slice(i, endIndex).map(id => userMention(id)).join('\n'), inline: true},
-            {name: 'Balance', value: balances.slice(i, endIndex).join('\n'), inline: true},
-            {name: 'New Balance', value: newBalances.slice(i, endIndex).join('\n'), inline: true}
+            { name: 'User', value: userIds.slice(i, endIndex).map(id => userMention(id)).join('\n'), inline: true },
+            { name: 'Balance', value: balances.slice(i, endIndex).join('\n'), inline: true },
+            { name: 'New Balance', value: newBalances.slice(i, endIndex).join('\n'), inline: true }
         );
         embeds.push(embed);
     }
 
     const msgs: MessageCreateOptions[] = [];
     for (let i = 0; i < embeds.length; i += MessageEmbedLimit) {
-        msgs.push({embeds: embeds.slice(i, i + MessageEmbedLimit)});
+        msgs.push({ embeds: embeds.slice(i, i + MessageEmbedLimit) });
     }
 
     return msgs;
@@ -110,13 +110,13 @@ function createWelfareResponse(welfareTotal: number, userIds: string[], balances
 
 // Daily tax/welfare
 function scheduleDailyTaxWelfareCronJob(client: Client) {
-    schedule.scheduleJob(cronJobTime, async function() {
+    schedule.scheduleJob(cronJobTime, async function () {
         if (!process.env.CLIENT_ID) return;
 
         // Calculate taxes
         let userCringePoints = await getAllUserCringePoints();
         const taxUpdates: CringePointsUpdate[] = [];
-        const taxProfitUpdates: ProfitsUpdate[] =[];
+        const taxProfitUpdates: ProfitsUpdate[] = [];
 
         const taxUserIds: string[] = [];
         const taxesBalances: string[] = [];
@@ -124,16 +124,16 @@ function scheduleDailyTaxWelfareCronJob(client: Client) {
         let taxesTotal = 0;
 
         for (let i = 0; i < userCringePoints.length; i++) {
-            const {USER_ID, POINTS} = userCringePoints[i];
+            const { USER_ID, POINTS } = userCringePoints[i];
             if (USER_ID === process.env.CLIENT_ID) continue;
             const tax = calculateDailyTax(POINTS);
             if (tax > 0) {
-                taxUpdates.push({userId: USER_ID, points: -tax});
-                taxProfitUpdates.push({userId: USER_ID, type: ProfitType.Tax, profit: -tax});
+                taxUpdates.push({ userId: USER_ID, points: -tax });
+                taxProfitUpdates.push({ userId: USER_ID, type: ProfitType.Tax, profit: -tax });
 
                 taxUserIds.push(USER_ID);
                 taxesBalances.push(`${POINTS.toLocaleString()} (${(-tax).toLocaleString()})`);
-                taxesNewBalances.push(`${(POINTS-tax).toLocaleString()}`);
+                taxesNewBalances.push(`${(POINTS - tax).toLocaleString()}`);
             }
             taxesTotal += tax;
         }
@@ -144,10 +144,11 @@ function scheduleDailyTaxWelfareCronJob(client: Client) {
         // Send tax embed message
         if (process.env.CASINO_CHANNEL_ID) {
             const channel = await fetchChannel(client, process.env.CASINO_CHANNEL_ID);
-            if (!channel?.isTextBased()) return;
-            const msgs = createTaxesResponse(taxesTotal, taxUserIds, taxesBalances, taxesNewBalances);
-            for (const msg of msgs) {
-                await channel.send(msg).catch(console.error);
+            if (channel && channel.isTextBased() && 'send' in channel) {
+                const msgs = createTaxesResponse(taxesTotal, taxUserIds, taxesBalances, taxesNewBalances);
+                for (const msg of msgs) {
+                    await channel.send(msg).catch(console.error);
+                }
             }
         }
 
@@ -155,8 +156,8 @@ function scheduleDailyTaxWelfareCronJob(client: Client) {
         userCringePoints = await getAllUserCringePoints();
 
         const welfareUpdates: CringePointsUpdate[] = [];
-        const welfareProfitUpdates: ProfitsUpdate[] =[];
-        
+        const welfareProfitUpdates: ProfitsUpdate[] = [];
+
         const welfareUserIds: string[] = [];
         const welfareBalances: string[] = [];
         const welfareNewBalances: string[] = [];
@@ -164,7 +165,7 @@ function scheduleDailyTaxWelfareCronJob(client: Client) {
         let welfare = 0;
         let welfareTotal = 0;
         for (let i = 0; i < userCringePoints.length; i++) {
-            const {USER_ID, POINTS} = userCringePoints[i];
+            const { USER_ID, POINTS } = userCringePoints[i];
             if (POINTS >= welfareLimit) continue;
             const welfarePerUser = Math.floor(welfarePool / (userCringePoints.length - i));
             if (POINTS + welfarePerUser > welfareLimit) {
@@ -173,8 +174,8 @@ function scheduleDailyTaxWelfareCronJob(client: Client) {
             else {
                 welfare = welfarePerUser;
             }
-            welfareUpdates.push({userId: USER_ID, points: welfare});
-            welfareProfitUpdates.push({userId: USER_ID, type: ProfitType.Welfare, profit: welfare});
+            welfareUpdates.push({ userId: USER_ID, points: welfare });
+            welfareProfitUpdates.push({ userId: USER_ID, type: ProfitType.Welfare, profit: welfare });
             welfarePool -= welfare;
             welfareTotal += welfare;
             welfareUserIds.push(USER_ID);
@@ -188,10 +189,11 @@ function scheduleDailyTaxWelfareCronJob(client: Client) {
         // Send welfare embed message
         if (process.env.CASINO_CHANNEL_ID) {
             const channel = await fetchChannel(client, process.env.CASINO_CHANNEL_ID);
-            if (!channel?.isTextBased()) return;
-            const msgs = createWelfareResponse(welfareTotal, welfareUserIds, welfareBalances, welfareNewBalances);
-            for (const msg of msgs) {
-                await channel.send(msg).catch(console.error);
+            if (channel && channel.isTextBased() && 'send' in channel) {
+                const msgs = createWelfareResponse(welfareTotal, welfareUserIds, welfareBalances, welfareNewBalances);
+                for (const msg of msgs) {
+                    await channel.send(msg).catch(console.error);
+                }
             }
         }
     });

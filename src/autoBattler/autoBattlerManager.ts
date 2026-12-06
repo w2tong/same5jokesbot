@@ -15,7 +15,7 @@ const usersInBattle: Set<string> = new Set();
 const ExpLoss = 0.025;
 const lootChance = process.env.NODE_ENV === 'development' ? 1 : 0.25;
 
-async function addLoot(userId: string, level: number): Promise<Equip|null> {
+async function addLoot(userId: string, level: number): Promise<Equip | null> {
     if (Math.random() < lootChance) {
         const lootTable = lootTables[level];
         const itemId = Math.random() < lootTable.rareChance ? lootTable.rare[getRandomRange(lootTable.rare.length)] : lootTable.normal[getRandomRange(lootTable.normal.length)];
@@ -45,14 +45,14 @@ async function newPvEBattle(interaction: ChatInputCommandInteraction) {
     const level = interaction.options.getInteger('level') ?? userChar.CHAR_LEVEL;
 
     usersInBattle.add(user.id);
-    
+
     const battle = new Battle(
         [await createPlayerChar(user.id, userChar)],
         getRandomEncounter(level),
-        {fullLog}
+        { fullLog }
     );
-    
-    await interaction.editReply({embeds: [battle.generateEmbed()]});
+
+    await interaction.editReply({ embeds: [battle.generateEmbed()] });
 
     battle.startCombat();
     const interval = setInterval(() => {
@@ -71,12 +71,12 @@ async function newPvEBattle(interaction: ChatInputCommandInteraction) {
                         const loot = await addLoot(user.id, level);
                         if (loot) {
                             embeds.push(new EmbedBuilder()
-                                .setAuthor({name: `${user.username} looted ${loot.name}.`, iconURL: user.displayAvatarURL()})
-                                .addFields({name: loot.name, value: getItemTooltip(loot)})
+                                .setAuthor({ name: `${user.username} looted ${loot.name}.`, iconURL: user.displayAvatarURL() })
+                                .addFields({ name: loot.name, value: getItemTooltip(loot) })
                             );
                         }
                     }
-                    else {    
+                    else {
                         expChange = -Math.round(levelExp[userChar.CHAR_LEVEL] * ExpLoss);
                         expEmbed.setTitle('Defeat');
                         // TODO: set char curr health to 1
@@ -85,19 +85,19 @@ async function newPvEBattle(interaction: ChatInputCommandInteraction) {
                     if (newLevelAndExp) {
                         if (newLevelAndExp.level > userChar.CHAR_LEVEL) {
                             expEmbed.addFields(
-                                {name: 'Level', value: `${userChar.CHAR_LEVEL}`, inline: true},
-                                {name: 'New Level', value: `${newLevelAndExp.level}`, inline: true},
+                                { name: 'Level', value: `${userChar.CHAR_LEVEL}`, inline: true },
+                                { name: 'New Level', value: `${newLevelAndExp.level}`, inline: true },
                                 emptyEmbedFieldInline
                             );
                         }
                         expEmbed.addFields(
-                            {name: 'Exp Gain', value: `${userChar.EXPERIENCE.toLocaleString()}(${expChange > 0 ? '+' : ''}${expChange.toLocaleString()})/${levelExp[userChar.CHAR_LEVEL].toLocaleString()}`, inline: true},
-                                
+                            { name: 'Exp Gain', value: `${userChar.EXPERIENCE.toLocaleString()}(${expChange > 0 ? '+' : ''}${expChange.toLocaleString()})/${levelExp[userChar.CHAR_LEVEL].toLocaleString()}`, inline: true },
+
                         );
                         if (levelExp[newLevelAndExp.level]) {
                             expEmbed.addFields(
-                                {name: 'New Exp', value: `${newLevelAndExp.exp.toLocaleString()}/${levelExp[newLevelAndExp.level].toLocaleString()}`, inline: true},
-                                {name: 'Next Lvl', value: `${(levelExp[newLevelAndExp.level] - newLevelAndExp.exp).toLocaleString()}`, inline: true}
+                                { name: 'New Exp', value: `${newLevelAndExp.exp.toLocaleString()}/${levelExp[newLevelAndExp.level].toLocaleString()}`, inline: true },
+                                { name: 'Next Lvl', value: `${(levelExp[newLevelAndExp.level] - newLevelAndExp.exp).toLocaleString()}`, inline: true }
                             );
                         }
                     }
@@ -107,7 +107,7 @@ async function newPvEBattle(interaction: ChatInputCommandInteraction) {
                     embeds.push(expEmbed);
                 }
             }
-            await interaction.editReply({embeds});
+            await interaction.editReply({ embeds });
         })();
     }, 0.5 * timeInMS.second);
 }
@@ -118,7 +118,7 @@ async function newPvPBattle(interaction: ChatInputCommandInteraction) {
     const opponent = interaction.options.getUser('user');
     const wager = interaction.options.getInteger('wager') ?? 0;
     const fullLog = interaction.options.getBoolean('full-log') ?? false;
-    
+
     if (!opponent || !interaction.channel) {
         await interaction.editReply('There was an error creating the auto battle.');
         return;
@@ -162,7 +162,7 @@ async function newPvPBattle(interaction: ChatInputCommandInteraction) {
     const battle = new Battle(
         [await createPlayerChar(user.id, userChar)],
         [await createPlayerChar(opponent.id, opponentChar)],
-        {fullLog}
+        { fullLog }
     );
 
     const acceptButtonId = 'accept';
@@ -178,18 +178,20 @@ async function newPvPBattle(interaction: ChatInputCommandInteraction) {
             .setLabel('Decline')
             .setStyle(ButtonStyle.Danger)
     );
-    const reply = await interaction.editReply({embeds: [battle.generateEmbed()], components: [buttonsRow]});
-    await interaction.channel.send(`${userMention(user.id)} challenged ${userMention(opponent.id)} to an auto battle.`).catch(console.error);
+    const reply = await interaction.editReply({ embeds: [battle.generateEmbed()], components: [buttonsRow] });
+    if (interaction.channel && interaction.channel.isTextBased() && 'send' in interaction.channel) {
+        await interaction.channel.send(`${userMention(user.id)} challenged ${userMention(opponent.id)} to an auto battle.`).catch(console.error);
+    }
 
     const buttonFilter = async (i: ButtonInteraction) => {
         if (i.user.id !== opponent.id) {
-            await i.reply({content: 'You are not in this auto battle.', ephemeral: true});
+            await i.reply({ content: 'You are not in this auto battle.', ephemeral: true });
             return false;
         }
         return true;
     };
 
-    const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: 15*timeInMS.minute, filter: buttonFilter });
+    const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: 15 * timeInMS.minute, filter: buttonFilter });
     buttonCollector.on('collect', async buttonInteraction => {
         await buttonInteraction.update({});
         buttonCollector.stop();
@@ -204,9 +206,9 @@ async function newPvPBattle(interaction: ChatInputCommandInteraction) {
                         clearInterval(interval);
                         usersInBattle.delete(user.id,);
                         usersInBattle.delete(opponent.id);
-                        
+
                         if (res.winner === Side.Tie) {
-                            await buttonInteraction.editReply({embeds: [battle.generateEmbed()]});
+                            await buttonInteraction.editReply({ embeds: [battle.generateEmbed()] });
                             return;
                         }
                         else {
@@ -216,47 +218,47 @@ async function newPvPBattle(interaction: ChatInputCommandInteraction) {
                                 userBalanceStr = getBalanceStrings(userBalance, wager);
                                 opponentBalanceStr = getBalanceStrings(opponentBalance, -wager);
                                 await updateCringePoints([
-                                    {userId: user.id, points: wager},
-                                    {userId: opponent.id, points: -wager},
+                                    { userId: user.id, points: wager },
+                                    { userId: opponent.id, points: -wager },
                                 ]);
-                            
+
                             }
                             else {
                                 userBalanceStr = getBalanceStrings(userBalance, -wager);
                                 opponentBalanceStr = getBalanceStrings(opponentBalance, wager);
                                 await updateCringePoints([
-                                    {userId: user.id, points: -wager},
-                                    {userId: opponent.id, points: wager},
+                                    { userId: user.id, points: -wager },
+                                    { userId: opponent.id, points: wager },
                                 ]);
                             }
 
                             const balanceEmbed = new EmbedBuilder()
                                 .setTitle('Auto Battle Balance')
                                 .addFields(
-                                    {name: `${user.username} Balance`, value: userBalanceStr.balance, inline: true},
+                                    { name: `${user.username} Balance`, value: userBalanceStr.balance, inline: true },
                                     emptyEmbedFieldInline,
-                                    {name: `${opponent.username} Balance`, value: opponentBalanceStr.balance, inline: true},
+                                    { name: `${opponent.username} Balance`, value: opponentBalanceStr.balance, inline: true },
 
-                                    {name: `${user.username} New Balance`, value: userBalanceStr.newBalance, inline: true},
+                                    { name: `${user.username} New Balance`, value: userBalanceStr.newBalance, inline: true },
                                     emptyEmbedFieldInline,
-                                    {name: `${opponent.username} New Balance`, value: opponentBalanceStr.newBalance, inline: true}
+                                    { name: `${opponent.username} New Balance`, value: opponentBalanceStr.newBalance, inline: true }
                                 );
-                            await buttonInteraction.editReply({embeds: [battle.generateEmbed(), balanceEmbed]});
+                            await buttonInteraction.editReply({ embeds: [battle.generateEmbed(), balanceEmbed] });
                         }
                     }
                     else {
-                        await buttonInteraction.editReply({embeds: [battle.generateEmbed()]});
+                        await buttonInteraction.editReply({ embeds: [battle.generateEmbed()] });
                     }
                 })();
             }, 0.5 * timeInMS.second);
         }
         else {
-            await buttonInteraction.editReply({content: `${userMention(opponent.id)} declined the auto battle.`, embeds: [], components: []});
+            await buttonInteraction.editReply({ content: `${userMention(opponent.id)} declined the auto battle.`, embeds: [], components: [] });
         }
     });
 
     buttonCollector.on('end', async () => {
-        await reply.edit({components: []});
+        await reply.edit({ components: [] });
     });
 }
 

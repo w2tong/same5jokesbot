@@ -3,7 +3,7 @@ import lotteryManager from '../../lotteryManager';
 
 async function execute(interaction: ChatInputCommandInteraction) {
     const user = interaction.user;
-    await interaction.deferReply({ephemeral: true});
+    await interaction.deferReply({ ephemeral: true });
     const nums: number[] = [];
     for (let i = 1; i <= lotteryManager.choose; i++) {
         const num = interaction.options.getInteger(`num${i}`);
@@ -13,10 +13,10 @@ async function execute(interaction: ChatInputCommandInteraction) {
         }
         nums.push(num);
     }
-    nums.sort((a,b) => a-b);
-    const {success, res} = await lotteryManager.buyTicket(user, nums, interaction.client, interaction.channelId);
+    nums.sort((a, b) => a - b);
+    const { success, res } = await lotteryManager.buyTicket(user, nums, interaction.client, interaction.channelId);
     void interaction.editReply(res);
-    if (success) void interaction.channel?.send(`${user} bought a lottery ticket.`).catch(console.error);
+    if (success && interaction.channel && interaction.channel.isTextBased() && 'send' in interaction.channel) void interaction.channel.send(`${user} bought a lottery ticket.`).catch(console.error);
 }
 
 const name = 'pick';
