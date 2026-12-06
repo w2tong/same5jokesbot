@@ -1,10 +1,10 @@
 import { Interaction } from 'discord.js';
 import { commandExecute, commandAutocomplete } from '../commands/commands';
 
-export default (interaction: Interaction) => {
+export default async (interaction: Interaction) => {
     if (interaction.isChatInputCommand() && commandExecute[interaction.commandName]) {
         try {
-            commandExecute[interaction.commandName](interaction);
+            await commandExecute[interaction.commandName](interaction);
         }
         catch (err) {
             console.error(err);
