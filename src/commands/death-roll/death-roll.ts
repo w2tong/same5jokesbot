@@ -31,12 +31,11 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
         const deathRoll = new DeathRoll(user, opponent, wager, startingRoll, interaction.client, interaction.channelId);
 
-        while (!deathRoll.isEnded()){
+        while (!deathRoll.isEnded()) {
             await deathRoll.roll(deathRoll.turnUser.id);
         }
-        await interaction.editReply({embeds: [deathRoll.createEmbed()], components: []});
+        await interaction.editReply({ embeds: [deathRoll.createEmbed()], components: [] });
     } else {
-
         const opponentPoints = await getUserCringePoints(opponent.id) ?? 0;
         if (userPoints < wager || opponentPoints < wager) {
             await interaction.editReply('You and/or your opponent do not have enough points.');
@@ -52,12 +51,15 @@ async function execute(interaction: ChatInputCommandInteraction) {
                 .setLabel('Roll')
                 .setStyle(ButtonStyle.Success)
         );
-        await reply.channel.send(`${userMention(user.id)} challenged ${userMention(opponent.id)} to a death roll.`).catch(console.error);
-        await interaction.editReply({embeds: [deathRoll.createEmbed()], components: !deathRoll.isEnded() && !deathRoll.isExpired() ? [buttonsRow] : []});
-        
+
+        if (reply.channel && reply.channel.isTextBased() && 'send' in reply.channel) {
+            await reply.channel.send(`${userMention(user.id)} challenged ${userMention(opponent.id)} to a death roll.`).catch(console.error);
+        }
+        await interaction.editReply({ embeds: [deathRoll.createEmbed()], components: !deathRoll.isEnded() && !deathRoll.isExpired() ? [buttonsRow] : [] });
+
         const rollButtonFilter = async (i: ButtonInteraction) => {
             if (user.id !== i.user.id && opponent.id !== i.user.id) {
-                await i.reply({content: 'You are not in this death roll.', ephemeral: true});
+                await i.reply({ content: 'You are not in this death roll.', ephemeral: true });
                 return false;
             }
             return true;
@@ -65,15 +67,15 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
         const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: DeathRoll.idleTimeout, filter: rollButtonFilter });
         buttonCollector.on('collect', async buttonInteraction => {
-            const {correctUser, ended} = await deathRoll.roll(buttonInteraction.user.id);
+            const { correctUser, ended } = await deathRoll.roll(buttonInteraction.user.id);
             if (ended) buttonCollector.stop();
             else {
                 if (correctUser) {
                     buttonCollector.resetTimer();
-                    await buttonInteraction.update({embeds: [deathRoll.createEmbed()]});
+                    await buttonInteraction.update({ embeds: [deathRoll.createEmbed()] });
                 }
                 else {
-                    await buttonInteraction.reply({content: 'It is not your turn.', ephemeral: true});
+                    await buttonInteraction.reply({ content: 'It is not your turn.', ephemeral: true });
                 }
             }
         });
@@ -82,7 +84,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
             if (!deathRoll.isEnded()) {
                 deathRoll.expire();
             }
-            await reply.edit({embeds: [deathRoll.createEmbed()], components: []});
+            await reply.edit({ embeds: [deathRoll.createEmbed()], components: [] });
         });
     }
 }

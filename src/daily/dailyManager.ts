@@ -22,18 +22,18 @@ function generateDailies(num: number) {
         currDailies.add(keys.splice(idx, 1)[0]);
     }
 }
-type DailyProg = {progress: number, completed: boolean}
-let userDailies: {[userId: string]: {[key in DailyId]: DailyProg} | Record<string, never>} = {};
+type DailyProg = { progress: number, completed: boolean; };
+let userDailies: { [userId: string]: { [key in DailyId]: DailyProg } | Record<string, never>; } = {};
 
 async function generateUserDailies(client: Client) {
     const dailies = Array.from(currDailies);
     const inserts = [];
-    for (const {bot, id} of client.users.cache.values()) {
+    for (const { bot, id } of client.users.cache.values()) {
         if (bot) continue;
         userDailies[id] = {};
         for (const dailyId of dailies) {
-            userDailies[id][dailyId] = {progress: 0, completed: false};
-            inserts.push({userId: id, dailyId});
+            userDailies[id][dailyId] = { progress: 0, completed: false };
+            inserts.push({ userId: id, dailyId });
         }
     }
     await insertDailyProgress(inserts);
@@ -47,7 +47,7 @@ if (process.env.NODE_ENV === 'development') {
 }
 
 function scheduleDailiesCronJob(client: Client) {
-    schedule.scheduleJob(cronJobTime, async function() {
+    schedule.scheduleJob(cronJobTime, async function () {
         generateDailies(DailliesPerDay);
         userDailies = {};
         await truncateDailyProgress();
@@ -55,7 +55,7 @@ function scheduleDailiesCronJob(client: Client) {
 
         if (process.env.CASINO_CHANNEL_ID) {
             const casinoChannel = await fetchChannel(client, process.env.CASINO_CHANNEL_ID);
-            if (casinoChannel?.isTextBased()) {
+            if (casinoChannel && casinoChannel.isTextBased() && 'send' in casinoChannel) {
                 const embed = new EmbedBuilder()
                     .setTitle(`${time(new Date(), 'd')} Daily Quests`);
                 const quests: string[] = [];
@@ -65,14 +65,14 @@ function scheduleDailiesCronJob(client: Client) {
                     rewards.push(`${dailies[dailyId].reward.toLocaleString()}`);
                 }
                 embed.addFields(
-                    {name: 'Quest', value: quests.join('\n'), inline: true},
-                    {name: 'Reward', value: rewards.join('\n'), inline: true},
+                    { name: 'Quest', value: quests.join('\n'), inline: true },
+                    { name: 'Reward', value: rewards.join('\n'), inline: true },
                 );
 
-                await casinoChannel.send({embeds: [embed]}).catch(console.error);
+                await casinoChannel.send({ embeds: [embed] }).catch(console.error);
             }
         }
-        
+
     });
 }
 
@@ -97,26 +97,26 @@ async function completeDaily(dailyId: DailyId, user: User, client: Client, chann
             const channel = await fetchChannel(client, channelId ?? process.env.CASINO_CHANNEL_ID ?? '');
             const balance = await getUserCringePoints(user.id) ?? 0;
             const coins = await getDailyCoins(user.id) ?? 0;
-            if (channel?.isTextBased()) {
+            if (channel && channel.isTextBased() && 'send' in channel) {
                 const embed = new EmbedBuilder()
-                    .setAuthor({name: `${user.username} completed a Daily Quest`, iconURL: user.displayAvatarURL()})
+                    .setAuthor({ name: `${user.username} completed a Daily Quest`, iconURL: user.displayAvatarURL() })
                     .addFields(
-                        {name: 'User', value: userMention(user.id), inline: true},
-                        {name: 'Quest', value: dailies[dailyId].description, inline: true},
+                        { name: 'User', value: userMention(user.id), inline: true },
+                        { name: 'Quest', value: dailies[dailyId].description, inline: true },
                         emptyEmbedFieldInline,
 
-                        {name: 'Point Balance', value: `${balance.toLocaleString()} (+${dailies[dailyId].reward.toLocaleString()})`, inline: true},
-                        {name: 'New Point Balance', value: (balance + dailies[dailyId].reward).toLocaleString(), inline: true},
+                        { name: 'Point Balance', value: `${balance.toLocaleString()} (+${dailies[dailyId].reward.toLocaleString()})`, inline: true },
+                        { name: 'New Point Balance', value: (balance + dailies[dailyId].reward).toLocaleString(), inline: true },
                         emptyEmbedFieldInline,
 
-                        {name: 'Coin Balance', value: `${coins.toLocaleString()} (+1)`, inline: true},
-                        {name: 'New Coin Balance', value: (coins + 1).toLocaleString(), inline: true},
+                        { name: 'Coin Balance', value: `${coins.toLocaleString()} (+1)`, inline: true },
+                        { name: 'New Coin Balance', value: (coins + 1).toLocaleString(), inline: true },
                         emptyEmbedFieldInline
                     );
-                await channel.send({embeds: [embed]}).catch(console.error);
+                await channel.send({ embeds: [embed] }).catch(console.error);
             }
 
-            await updateCringePoints([{userId: user.id, points: dailies[dailyId].reward}]);
+            await updateCringePoints([{ userId: user.id, points: dailies[dailyId].reward }]);
             await updateDailyCoins(user.id, 1);
         }
     }
@@ -159,7 +159,7 @@ deathRollEmitter.on('end', async (winner, loser, wager, client, channelId) => {
         completeDaily('deathRollWager', loser, client, channelId),
         completeDaily('deathRollWager', winner, client, channelId)
     ]);
-    
+
     await completeDaily('deathRollWin', winner, client, channelId);
     await completeDaily('deathRollProfit', winner, client, channelId);
 });
@@ -211,16 +211,16 @@ slotsEmitter.on('end', async (user, wager, profit, client, channelId) => {
 stealEmitter.on('steal', async (user, amount, client, channelId) => {
     await updateDaily('stealAttempt', user.id, 1);
 
-    await completeDaily('stealAttempt', user, client, channelId); 
+    await completeDaily('stealAttempt', user, client, channelId);
 });
 
 async function loadDailyProgress() {
     const dailyProg = await getDailyProgress();
-    for (const {USER_ID, DAILY_ID, PROGRESS, COMPLETED} of dailyProg) {
+    for (const { USER_ID, DAILY_ID, PROGRESS, COMPLETED } of dailyProg) {
         if (!userDailies[USER_ID]) userDailies[USER_ID] = {};
         const dailyId = DAILY_ID as DailyId;
         currDailies.add(dailyId);
-        userDailies[USER_ID][dailyId] = {progress: PROGRESS, completed: COMPLETED === 1};
+        userDailies[USER_ID][dailyId] = { progress: PROGRESS, completed: COMPLETED === 1 };
     }
 }
 

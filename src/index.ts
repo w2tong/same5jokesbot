@@ -117,7 +117,7 @@ process.on('exit', () => {
     console.log(`Exit code: ${exitCode}`);
 });
 
-process.on('uncaughtException', (err) =>{
+process.on('uncaughtException', (err) => {
     console.error(err);
     owner.send(`${err.name}\n${err.message}`)
         .catch(console.error)
@@ -126,7 +126,7 @@ process.on('uncaughtException', (err) =>{
             client.destroy()
                 .then(() => console.log('Discord client destroyed.'))
                 .catch(err => console.error(err))
-                .finally(() => 
+                .finally(() =>
                     process.exit(1)
                 );
         });

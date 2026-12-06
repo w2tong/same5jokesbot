@@ -2,14 +2,16 @@ import { ChatInputCommandInteraction, SlashCommandSubcommandBuilder } from 'disc
 import lotteryManager from '../../lotteryManager';
 
 async function execute(interaction: ChatInputCommandInteraction) {
-    await interaction.deferReply({ephemeral: true});
+    await interaction.deferReply({ ephemeral: true });
     const user = interaction.user;
     const ticketsToBuy = interaction.options.getInteger('number') ?? lotteryManager.ticketLimit;
 
-    const {msg, ticketsBought} = await lotteryManager.buyAuto(user, ticketsToBuy, interaction.client, interaction.channelId);
-    
+    const { msg, ticketsBought } = await lotteryManager.buyAuto(user, ticketsToBuy, interaction.client, interaction.channelId);
+
     void interaction.editReply(msg);
-    if (ticketsBought > 0) void interaction.channel?.send(`${user} bought ${ticketsBought} lottery ticket${ticketsBought > 1  ? 's' : ''}.`).catch(console.error);
+    if (ticketsBought > 0 && interaction.channel && interaction.channel.isTextBased() && 'send' in interaction.channel) {
+        void interaction.channel.send(`${user} bought ${ticketsBought} lottery ticket${ticketsBought > 1 ? 's' : ''}.`).catch(console.error);
+    }
 }
 
 const name = 'auto';
