@@ -8,14 +8,14 @@ async function execute(interaction: ChatInputCommandInteraction) {
     await interaction.deferReply();
 
     const user = interaction.user;
-    
+
     const betTitle = interaction.options.getString('bet');
     const time = interaction.options.getNumber('time');
     if (!betTitle || !time) {
         void interaction.editReply('Error creating bet (invalid bet or time)');
         return;
     }
-    
+
     const endTime = new Date(Date.now() + time * timeInMS.minute).getTime();
     const bet = createBet(betTitle, user.id, endTime, interaction.channelId, (await interaction.fetchReply()).id);
     if (!bet) {
@@ -36,13 +36,13 @@ async function execute(interaction: ChatInputCommandInteraction) {
             .setLabel('No')
             .setStyle(ButtonStyle.Danger),
     );
-    const reply = await interaction.editReply({embeds: [bet.createBetEmbed()], components: [buttonsRow]});
+    const reply = await interaction.editReply({ embeds: [bet.createBetEmbed()], components: [buttonsRow] });
 
-    const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: time * timeInMS.minute});
+    const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: time * timeInMS.minute });
     buttonCollector.on('collect', async buttonInteraction => {
         if (buttonInteraction.customId === yesButtonCustomId && bet.isNoBetter(buttonInteraction.user.id) ||
             buttonInteraction.customId === noButtonCustomId && bet.isYesBetter(buttonInteraction.user.id)) {
-            await buttonInteraction.reply({content: 'You cannot vote both Yes and No.', ephemeral: true});
+            await buttonInteraction.reply({ content: 'You cannot vote both Yes and No.', flags: MessageFlags.Ephemeral });
             return;
         }
 
@@ -64,33 +64,33 @@ async function execute(interaction: ChatInputCommandInteraction) {
             const user = modalSubmitInteraction.user;
             if (modalSubmitInteraction.customId !== modal.data.custom_id) return;
             if (bet.isEnded()) {
-                await modalSubmitInteraction.reply({content: 'Error: The bet has ended.', ephemeral: true});
+                await modalSubmitInteraction.reply({ content: 'Error: The bet has ended.', flags: MessageFlags.Ephemeral });
                 return;
             }
             const currBetPoints = parseInt(modalSubmitInteraction.fields.getTextInputValue('points'));
             if (isNaN(currBetPoints)) {
-                await modalSubmitInteraction.reply({content: 'Error: Invalid input. Enter a number.', ephemeral: true});
+                await modalSubmitInteraction.reply({ content: 'Error: Invalid input. Enter a number.', flags: MessageFlags.Ephemeral });
                 return;
             }
             if (currBetPoints <= 0) {
-                await modalSubmitInteraction.reply({content: 'Error: Invalid input. Enter a number greater than 0.', ephemeral: true});
+                await modalSubmitInteraction.reply({ content: 'Error: Invalid input. Enter a number greater than 0.', flags: MessageFlags.Ephemeral });
                 return;
             }
             const pointsAvailable = await getUserCringePoints(user.id);
             if (!pointsAvailable) {
-                void modalSubmitInteraction.reply({content: 'Error: Could not retrieve your current Cringe points.', ephemeral: true});
+                void modalSubmitInteraction.reply({ content: 'Error: Could not retrieve your current Cringe points.', flags: MessageFlags.Ephemeral });
                 return;
             }
             const pointsBet = bet.getUserPointsBet(user.id);
             const pointsLeft = pointsAvailable - pointsBet;
             if (pointsLeft < currBetPoints) {
-                await modalSubmitInteraction.reply({content: `Error: You do not have enough Cringe points (${bold(pointsLeft.toLocaleString())} left).`, ephemeral: true});
+                await modalSubmitInteraction.reply({ content: `Error: You do not have enough Cringe points (${bold(pointsLeft.toLocaleString())} left).`, flags: MessageFlags.Ephemeral });
                 return;
             }
-            
+
             await modalSubmitInteraction.deferReply();
             betYes ? bet.addYesBetter(user.id, currBetPoints) : bet.addNoBetter(user.id, currBetPoints);
-            await buttonInteraction.editReply({embeds: [bet.createBetEmbed()]});
+            await buttonInteraction.editReply({ embeds: [bet.createBetEmbed()] });
             await modalSubmitInteraction.editReply(`${userMention(user.id)} bet ${bold(betYes ? 'YES' : 'NO')} with ${bold(currBetPoints.toLocaleString())} points.`);
         }
         catch (err) {

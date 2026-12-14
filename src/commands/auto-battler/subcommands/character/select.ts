@@ -1,9 +1,9 @@
-import { ActionRowBuilder, ChatInputCommandInteraction, ComponentType, SlashCommandSubcommandBuilder, StringSelectMenuBuilder, StringSelectMenuInteraction, StringSelectMenuOptionBuilder, bold } from 'discord.js';
+import { ActionRowBuilder, ChatInputCommandInteraction, ComponentType, MessageFlags, SlashCommandSubcommandBuilder, StringSelectMenuBuilder, StringSelectMenuInteraction, StringSelectMenuOptionBuilder, bold } from 'discord.js';
 import { selectABChar, getABPlayerChars } from '../../../../sql/tables/ab_characters';
 import { timeInMS } from '../../../../util/util';
 
 async function execute(interaction: ChatInputCommandInteraction) {
-    const reply = await interaction.deferReply({ephemeral: true});
+    const reply = await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const user = interaction.user;
 
@@ -28,7 +28,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
         }));
 
     const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(selectMenu);
-    await interaction.editReply({components: [row]});
+    await interaction.editReply({ components: [row] });
 
     const filter = (i: StringSelectMenuInteraction) => i.user.id === user.id;
     const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 1 * timeInMS.minute, filter });
@@ -37,12 +37,12 @@ async function execute(interaction: ChatInputCommandInteraction) {
         const name = i.values[0];
         await Promise.all([
             selectABChar(i.user.id, name),
-            i.reply({content: `You selected character ${bold(name)}.`, ephemeral: true}),
+            i.reply({ content: `You selected character ${bold(name)}.`, flags: MessageFlags.Ephemeral }),
         ]);
     });
 
     collector.on('end', async () => {
-        await reply.edit({content: 'Character selection expired.', components: []});
+        await reply.edit({ content: 'Character selection expired.', components: [] });
     });
 }
 

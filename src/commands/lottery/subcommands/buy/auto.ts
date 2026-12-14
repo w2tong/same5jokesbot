@@ -1,8 +1,8 @@
-import { ChatInputCommandInteraction, SlashCommandSubcommandBuilder } from 'discord.js';
+import { ChatInputCommandInteraction, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import lotteryManager from '../../lotteryManager';
 
 async function execute(interaction: ChatInputCommandInteraction) {
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const user = interaction.user;
     const ticketsToBuy = interaction.options.getInteger('number') ?? lotteryManager.ticketLimit;
 

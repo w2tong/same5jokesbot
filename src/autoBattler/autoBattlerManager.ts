@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, EmbedBuilder, userMention } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, EmbedBuilder, MessageFlags, userMention } from 'discord.js';
 import { getABSelectedChar, updateABCharExp } from '../sql/tables/ab_characters';
 import { getRandomRange, timeInMS } from '../util/util';
 import Battle, { Side } from './Battle';
@@ -185,7 +185,10 @@ async function newPvPBattle(interaction: ChatInputCommandInteraction) {
 
     const buttonFilter = async (i: ButtonInteraction) => {
         if (i.user.id !== opponent.id) {
-            await i.reply({ content: 'You are not in this auto battle.', ephemeral: true });
+            await i.reply({
+                content: 'You are not in this auto battle.',
+                flags: MessageFlags.Ephemeral
+            });
             return false;
         }
         return true;

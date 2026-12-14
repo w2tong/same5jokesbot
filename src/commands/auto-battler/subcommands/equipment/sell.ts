@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ChatInputCommandInteraction, ComponentType, SlashCommandSubcommandBuilder, StringSelectMenuBuilder, StringSelectMenuInteraction, StringSelectMenuOptionBuilder, bold } from 'discord.js';
+import { ActionRowBuilder, ChatInputCommandInteraction, ComponentType, MessageFlags, SlashCommandSubcommandBuilder, StringSelectMenuBuilder, StringSelectMenuInteraction, StringSelectMenuOptionBuilder, bold } from 'discord.js';
 import { deleteABInventoryItem, getABInventory } from '../../../../sql/tables/ab_inventory';
 import { Equip, equips, getItemDescription } from '../../../../autoBattler/Equipment/Equipment';
 import { timeInMS } from '../../../../util/util';
@@ -8,7 +8,7 @@ import { SelectMenuOptionLimit } from '../../../../util/discordUtil';
 const sellPrice = 1_000;
 
 async function execute(interaction: ChatInputCommandInteraction) {
-    const reply = await interaction.deferReply({ephemeral: true});
+    const reply = await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const user = interaction.user;
 
     const inv = await getABInventory(interaction.user.id);
@@ -17,7 +17,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
         return;
     }
 
-    const itemOptions: {[id: number]: Equip} = {};
+    const itemOptions: { [id: number]: Equip; } = {};
     for (const item of inv) {
         if (item.ITEM_ID in equips) itemOptions[item.ID] = equips[item.ITEM_ID];
         if (Object.keys(itemOptions).length >= SelectMenuOptionLimit) break;
@@ -26,7 +26,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
         .setCustomId('sell')
         .setPlaceholder('Select an item to sell.')
         .addOptions(
-            ...Object.entries(itemOptions).map(([id, item]) => 
+            ...Object.entries(itemOptions).map(([id, item]) =>
                 new StringSelectMenuOptionBuilder()
                     .setLabel(`${item.name} (sell: ${sellPrice.toLocaleString()})`)
                     .setDescription(getItemDescription(item))
@@ -35,7 +35,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
         );
 
     const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(selectMenu);
-    await interaction.editReply({components: [row]});
+    await interaction.editReply({ components: [row] });
 
     const filter = (i: StringSelectMenuInteraction) => i.user.id === user.id;
     const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 1 * timeInMS.minute, filter });
@@ -49,18 +49,18 @@ async function execute(interaction: ChatInputCommandInteraction) {
         // Update DB inventory and cringe points
         await Promise.all([
             deleteABInventoryItem(user.id, itemId),
-            updateCringePoints([{userId: i.user.id, points: sellPrice}])
+            updateCringePoints([{ userId: i.user.id, points: sellPrice }])
         ]);
 
         // Update select menu
         if (selectMenu.options.length) {
-            await i.update({components: [row]});
+            await i.update({ components: [row] });
         }
         else {
-            await i.update({content: 'You have no more items to sell.', components: []});
+            await i.update({ content: 'You have no more items to sell.', components: [] });
         }
-        
-        await i.followUp({content: `${bold(itemOptions[parseInt(itemId)].name)} sold for ${bold(sellPrice.toLocaleString())}.`, ephemeral: true});
+
+        await i.followUp({ content: `${bold(itemOptions[parseInt(itemId)].name)} sold for ${bold(sellPrice.toLocaleString())}.`, flags: MessageFlags.Ephemeral });
     });
 
     collector.on('end', async () => {
