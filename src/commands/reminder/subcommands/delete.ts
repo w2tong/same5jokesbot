@@ -1,11 +1,11 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, EmbedBuilder, SlashCommandSubcommandBuilder, bold, time } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder, bold, time } from 'discord.js';
 import { getUserReminders } from '../../../sql/tables/reminders';
 import { nanoid } from 'nanoid';
 import { cancelReminder } from '../reminderManager';
 import { timeInMS } from '../../../util/util';
 
 async function execute(interaction: ChatInputCommandInteraction) {
-    await interaction.deferReply({ephemeral: true});
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const userId = interaction.user.id;
     const reminders = await getUserReminders(userId);
     const embeds: EmbedBuilder[] = [];
@@ -14,13 +14,13 @@ async function execute(interaction: ChatInputCommandInteraction) {
     for (let i = 0; i < reminders.length; i++) {
         row.addComponents(
             new ButtonBuilder()
-                .setCustomId(`${deleteCustomId}-${i+1}`)
-                .setLabel(`Delete Reminder ${i+1}`)
+                .setCustomId(`${deleteCustomId}-${i + 1}`)
+                .setLabel(`Delete Reminder ${i + 1}`)
                 .setStyle(ButtonStyle.Danger),
         );
         const date = new Date(`${reminders[i].TIME} UTC`);
         const embed = new EmbedBuilder()
-            .setTitle(`Reminder ${i+1}`)
+            .setTitle(`Reminder ${i + 1}`)
             .addFields(
                 { name: 'Time', value: `${time(date)} ${time(date, 'R')}` },
                 { name: 'Message', value: `${reminders[i].MESSAGE}` }
@@ -28,15 +28,15 @@ async function execute(interaction: ChatInputCommandInteraction) {
         embeds.push(embed);
     }
     if (embeds.length !== 0 && row) {
-        const reply = await interaction.editReply({embeds, components: [row]});
-    
+        const reply = await interaction.editReply({ embeds, components: [row] });
+
         const buttonFilter = (i: ButtonInteraction) => i.user.id === userId;
         const collector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: 5 * timeInMS.minute, filter: buttonFilter });
         collector.on('collect', async i => {
             if (i.user.id === interaction.user.id) {
-                const num = parseInt(i.customId[i.customId.length-1])-1;
+                const num = parseInt(i.customId[i.customId.length - 1]) - 1;
                 if (await cancelReminder(reminders[num].ID) === true) {
-                    i.update({ content: `Reminder ${bold(`${num+1}`)} deleted.`, components: [], embeds: embeds.slice(num,num+1) }).catch(console.error);
+                    i.update({ content: `Reminder ${bold(`${num + 1}`)} deleted.`, components: [], embeds: embeds.slice(num, num + 1) }).catch(console.error);
                 }
                 else {
                     i.update({ content: 'Error deleting reminder.', components: [], embeds: [] }).catch(console.error);
@@ -44,14 +44,14 @@ async function execute(interaction: ChatInputCommandInteraction) {
             }
             collector.stop();
         });
-        
+
         collector.on('end', collected => {
             if (collected.size === 0) {
                 // can't delete ephemeral messages
                 // void interaction.deleteReply();
             }
         });
-        
+
     }
     else {
         void interaction.editReply('You have no reminders to delete.');

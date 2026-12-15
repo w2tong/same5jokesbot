@@ -18,18 +18,12 @@ import registerCommands from './registerCommands';
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates] });
 let owner: User;
 
-// On messages
-client.on(Events.MessageCreate, messageCreateHandler);
+const safe = <Args extends unknown[]>(handler: (...args: Args) => Promise<void> | void) =>
+    (...args: Args): void => {
+        Promise.resolve(handler(...args)).catch(console.error);
+    };
 
-// Slash commands
-client.on(Events.InteractionCreate, interactionCreateHandler);
-
-// On channel move/mute/deafen
-client.on(Events.VoiceStateUpdate, voiceStateUpdateHandler);
-
-// Login with bot token
-client.login(process.env.BOT_TOKEN).catch(console.error);
-client.once(Events.ClientReady, async () => {
+async function onReady() {
     if (process.env.OWNER_USER_ID) {
         owner = await fetchUser(client, process.env.OWNER_USER_ID);
     }
@@ -107,11 +101,29 @@ client.once(Events.ClientReady, async () => {
     // }
 
     owner.send('Same5JokesBot online.').catch(console.error);
+}
+
+// On messages
+client.on(Events.MessageCreate, safe(messageCreateHandler));
+
+// Slash commands
+client.on(Events.InteractionCreate, safe(interactionCreateHandler));
+
+// On channel move/mute/deafen
+client.on(Events.VoiceStateUpdate, safe(voiceStateUpdateHandler));
+
+// Login with bot token
+client.login(process.env.BOT_TOKEN).catch(console.error);
+client.once(Events.ClientReady, () => {
+    onReady().catch((error) => {
+        console.error('Startup failed:', error);
+        process.exit(1);
+    });
 });
 
-client.on(Events.GuildCreate, async (guild) => {
+client.on(Events.GuildCreate, safe(async (guild) => {
     await registerCommands(guild.id);
-});
+}));
 
 process.on('exit', () => {
     console.log(`Exit code: ${exitCode}`);

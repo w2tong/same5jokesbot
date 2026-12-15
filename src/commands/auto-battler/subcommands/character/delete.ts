@@ -1,10 +1,10 @@
-import { ActionRowBuilder, ChatInputCommandInteraction, ComponentType, SlashCommandSubcommandBuilder, StringSelectMenuBuilder, StringSelectMenuInteraction, StringSelectMenuOptionBuilder, bold } from 'discord.js';
+import { ActionRowBuilder, ChatInputCommandInteraction, ComponentType, MessageFlags, SlashCommandSubcommandBuilder, StringSelectMenuBuilder, StringSelectMenuInteraction, StringSelectMenuOptionBuilder, bold } from 'discord.js';
 import { deleteABChar, getABPlayerChars } from '../../../../sql/tables/ab_characters';
 import { timeInMS } from '../../../../util/util';
 import { deleteABEquipment } from '../../../../sql/tables/ab_equipment';
 
 async function execute(interaction: ChatInputCommandInteraction) {
-    const reply = await interaction.deferReply({ephemeral: true});
+    const reply = await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const user = interaction.user;
 
@@ -24,22 +24,28 @@ async function execute(interaction: ChatInputCommandInteraction) {
         ));
 
     const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(selectMenu);
-    await interaction.editReply({components: [row]});
+    await interaction.editReply({ components: [row] });
 
     const filter = (i: StringSelectMenuInteraction) => i.user.id === user.id;
     const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 1 * timeInMS.minute, filter });
-    collector.on('collect', async i => {
+    const handleCollect = async (i: StringSelectMenuInteraction) => {
         const name = i.values[0];
         await deleteABEquipment(i.user.id, name);
         await Promise.all([
             deleteABChar(i.user.id, name),
-            i.update({content: `${i.user} deleted character ${bold(name)}.`, components: []}),
+            i.update({ content: `${i.user} deleted character ${bold(name)}.`, components: [] }),
         ]);
         collector.stop();
+    };
+    collector.on('collect', i => {
+        void handleCollect(i);
     });
 
-    collector.on('end', async () => {
+    const handleEnd = async () => {
         if (!collector.lastCollectedTimestamp) await reply.delete();
+    };
+    collector.on('end', () => {
+        void handleEnd();
     });
 }
 

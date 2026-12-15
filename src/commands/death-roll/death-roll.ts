@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, SlashCommandBuilder, userMention } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, MessageFlags, SlashCommandBuilder, userMention } from 'discord.js';
 import { DeathRoll } from './DeathRoll';
 import { getUserCringePoints } from '../../sql/tables/cringe_points';
 
@@ -59,14 +59,17 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
         const rollButtonFilter = async (i: ButtonInteraction) => {
             if (user.id !== i.user.id && opponent.id !== i.user.id) {
-                await i.reply({ content: 'You are not in this death roll.', ephemeral: true });
+                await i.reply({
+                    content: 'You are not in this death roll.',
+                    flags: MessageFlags.Ephemeral
+                });
                 return false;
             }
             return true;
         };
 
         const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: DeathRoll.idleTimeout, filter: rollButtonFilter });
-        buttonCollector.on('collect', async buttonInteraction => {
+        const handleRollButton = async (buttonInteraction: ButtonInteraction) => {
             const { correctUser, ended } = await deathRoll.roll(buttonInteraction.user.id);
             if (ended) buttonCollector.stop();
             else {
@@ -75,16 +78,19 @@ async function execute(interaction: ChatInputCommandInteraction) {
                     await buttonInteraction.update({ embeds: [deathRoll.createEmbed()] });
                 }
                 else {
-                    await buttonInteraction.reply({ content: 'It is not your turn.', ephemeral: true });
+                    await buttonInteraction.reply({ content: 'It is not your turn.', flags: MessageFlags.Ephemeral });
                 }
             }
+        };
+        buttonCollector.on('collect', buttonInteraction => {
+            void handleRollButton(buttonInteraction);
         });
 
-        buttonCollector.on('end', async () => {
+        buttonCollector.on('end', () => {
             if (!deathRoll.isEnded()) {
                 deathRoll.expire();
             }
-            await reply.edit({ embeds: [deathRoll.createEmbed()], components: [] });
+            void reply.edit({ embeds: [deathRoll.createEmbed()], components: [] });
         });
     }
 }
