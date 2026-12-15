@@ -69,7 +69,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
         };
 
         const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: DeathRoll.idleTimeout, filter: rollButtonFilter });
-        buttonCollector.on('collect', async buttonInteraction => {
+        const handleRollButton = async (buttonInteraction: ButtonInteraction) => {
             const { correctUser, ended } = await deathRoll.roll(buttonInteraction.user.id);
             if (ended) buttonCollector.stop();
             else {
@@ -81,13 +81,16 @@ async function execute(interaction: ChatInputCommandInteraction) {
                     await buttonInteraction.reply({ content: 'It is not your turn.', flags: MessageFlags.Ephemeral });
                 }
             }
+        };
+        buttonCollector.on('collect', buttonInteraction => {
+            void handleRollButton(buttonInteraction);
         });
 
-        buttonCollector.on('end', async () => {
+        buttonCollector.on('end', () => {
             if (!deathRoll.isEnded()) {
                 deathRoll.expire();
             }
-            await reply.edit({ embeds: [deathRoll.createEmbed()], components: [] });
+            void reply.edit({ embeds: [deathRoll.createEmbed()], components: [] });
         });
     }
 }

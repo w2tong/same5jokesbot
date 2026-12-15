@@ -28,7 +28,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
     const filter = (i: StringSelectMenuInteraction) => i.user.id === user.id;
     const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 1 * timeInMS.minute, filter });
-    collector.on('collect', async i => {
+    const handleCollect = async (i: StringSelectMenuInteraction) => {
         const name = i.values[0];
         await deleteABEquipment(i.user.id, name);
         await Promise.all([
@@ -36,10 +36,16 @@ async function execute(interaction: ChatInputCommandInteraction) {
             i.update({ content: `${i.user} deleted character ${bold(name)}.`, components: [] }),
         ]);
         collector.stop();
+    };
+    collector.on('collect', i => {
+        void handleCollect(i);
     });
 
-    collector.on('end', async () => {
+    const handleEnd = async () => {
         if (!collector.lastCollectedTimestamp) await reply.delete();
+    };
+    collector.on('end', () => {
+        void handleEnd();
     });
 }
 

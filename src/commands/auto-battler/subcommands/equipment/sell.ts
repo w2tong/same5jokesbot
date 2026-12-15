@@ -39,7 +39,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
     const filter = (i: StringSelectMenuInteraction) => i.user.id === user.id;
     const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 1 * timeInMS.minute, filter });
-    collector.on('collect', async i => {
+    const handleCollect = async (i: StringSelectMenuInteraction) => {
         const itemId = i.values[0];
 
         // Remove selected item from select menu
@@ -61,10 +61,16 @@ async function execute(interaction: ChatInputCommandInteraction) {
         }
 
         await i.followUp({ content: `${bold(itemOptions[parseInt(itemId)].name)} sold for ${bold(sellPrice.toLocaleString())}.`, flags: MessageFlags.Ephemeral });
+    };
+    collector.on('collect', i => {
+        void handleCollect(i);
     });
 
-    collector.on('end', async () => {
+    const handleEnd = async () => {
         if (reply && !collector.lastCollectedTimestamp) await reply.delete();
+    };
+    collector.on('end', () => {
+        void handleEnd();
     });
 }
 

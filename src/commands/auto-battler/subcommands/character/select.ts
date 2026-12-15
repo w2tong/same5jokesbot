@@ -33,16 +33,22 @@ async function execute(interaction: ChatInputCommandInteraction) {
     const filter = (i: StringSelectMenuInteraction) => i.user.id === user.id;
     const collector = reply.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 1 * timeInMS.minute, filter });
 
-    collector.on('collect', async i => {
+    const handleCollect = async (i: StringSelectMenuInteraction) => {
         const name = i.values[0];
         await Promise.all([
             selectABChar(i.user.id, name),
             i.reply({ content: `You selected character ${bold(name)}.`, flags: MessageFlags.Ephemeral }),
         ]);
+    };
+    collector.on('collect', i => {
+        void handleCollect(i);
     });
 
-    collector.on('end', async () => {
+    const handleEnd = async () => {
         await reply.edit({ content: 'Character selection expired.', components: [] });
+    };
+    collector.on('end', () => {
+        void handleEnd();
     });
 }
 

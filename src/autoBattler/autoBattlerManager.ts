@@ -195,7 +195,7 @@ async function newPvPBattle(interaction: ChatInputCommandInteraction) {
     };
 
     const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: 15 * timeInMS.minute, filter: buttonFilter });
-    buttonCollector.on('collect', async buttonInteraction => {
+    const handleButtonCollect = async (buttonInteraction: ButtonInteraction) => {
         await buttonInteraction.update({});
         buttonCollector.stop();
         if (buttonInteraction.customId === acceptButtonId) {
@@ -258,10 +258,16 @@ async function newPvPBattle(interaction: ChatInputCommandInteraction) {
         else {
             await buttonInteraction.editReply({ content: `${userMention(opponent.id)} declined the auto battle.`, embeds: [], components: [] });
         }
+    };
+    buttonCollector.on('collect', buttonInteraction => {
+        void handleButtonCollect(buttonInteraction);
     });
 
-    buttonCollector.on('end', async () => {
+    const handleButtonCollectorEnd = async () => {
         await reply.edit({ components: [] });
+    };
+    buttonCollector.on('end', () => {
+        void handleButtonCollectorEnd();
     });
 }
 

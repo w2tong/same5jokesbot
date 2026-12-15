@@ -66,7 +66,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
     const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: BlackjackGame.idleTimeout, filter: buttonFilter });
 
-    buttonCollector.on('collect', async buttonInteraction => {
+    const handleButtonCollect = async (buttonInteraction: ButtonInteraction) => {
         buttonCollector.resetTimer();
         const input = await blackjack.input(buttonInteraction.customId as PlayerOption);
         // if (buttonInteraction.customId.split('-')[0] === 'Split') {
@@ -79,13 +79,19 @@ async function execute(interaction: ChatInputCommandInteraction) {
         else {
             await buttonInteraction.reply({ content: input.msg ?? 'That action is invalid.', flags: MessageFlags.Ephemeral });
         }
+    };
+    buttonCollector.on('collect', buttonInteraction => {
+        void handleButtonCollect(buttonInteraction);
     });
 
-    buttonCollector.on('end', async () => {
+    const handleButtonCollectorEnd = async () => {
         if (!blackjack.isEnded()) {
             await blackjack.input('Stand');
         }
         await reply.edit({ embeds: [blackjack.createEmbed()], components: [] });
+    };
+    buttonCollector.on('end', () => {
+        void handleButtonCollectorEnd();
     });
 }
 
