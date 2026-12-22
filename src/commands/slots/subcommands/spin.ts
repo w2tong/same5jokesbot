@@ -8,12 +8,16 @@ import EventEmitter from 'events';
 import TypedEmitter from 'typed-emitter';
 
 type SlotsEvents = {
-    end: (user: User, wager: number, profit: number, client: Client, channelId: string) => Promise<void>
-  }
+    end: (user: User, wager: number, profit: number, client: Client, channelId: string) => Promise<void>;
+};
 const slotsEmitter = new EventEmitter() as TypedEmitter<SlotsEvents>;
 
 const reels = 5;
 const specialChance = 0.05;
+const specialSymbolEntries = Object.entries(specialSymbols).map(([key, options]) => ({
+    threshold: parseInt(key, 10) / 100,
+    options
+}));
 const enum ComboMultiplier {
     Five = 10,
     FullHouse = 5
@@ -21,7 +25,12 @@ const enum ComboMultiplier {
 const maxWager = 1_000_000;
 const maxSpins = 1_000;
 
-function spin(wager: number) {
+type SpinResult = {
+    winnings: number;
+    freeSpins: number;
+    spinString: string;
+};
+function spin(wager: number): SpinResult {
     // Normal symbols
     let prevSymbolEmote = '';
     let winnings = 0;
@@ -35,7 +44,7 @@ function spin(wager: number) {
     // Combo multiplier
     let comboMultiplier = 1;
 
-    let spinString = '';
+    const spinArr = [];
     const streak = [];
     let currStreak = 0;
     for (let i = 0; i < reels; i++) {
@@ -45,10 +54,9 @@ function spin(wager: number) {
             currStreak++;
             hasSpecial = true;
             const specialRoll = Math.random();
-            for (const key of Object.keys(specialSymbols)) {
-                const specialSymbolKey = parseInt(key);
-                if (specialRoll < specialSymbolKey/100) {
-                    const specialSymbol = specialSymbols[specialSymbolKey][getRandomRange(specialSymbols[specialSymbolKey].length)];
+            for (const { threshold, options } of specialSymbolEntries) {
+                if (specialRoll < threshold) {
+                    const specialSymbol = options[getRandomRange(options.length)];
                     freeSpins += specialSymbol.freeSpins;
                     specialMultiplier = specialSymbol.mult;
                     symbolEmote = specialSymbol.backupEmote;
@@ -73,19 +81,18 @@ function spin(wager: number) {
             symbolEmote = emotes[symbol.emote] ? emotes[symbol.emote].toString() : symbol.backupEmote;
             prevSymbolEmote = symbol.emote;
         }
-        
-        spinString += `${symbolEmote}`;
+
+        spinArr.push(symbolEmote);
     }
     streak.push(currStreak);
     if (streak.length === 1) {
         comboMultiplier = ComboMultiplier.Five;
     }
-    else if (streak.length === 2) {
-        if (streak.sort().toString() === [2,3].toString()) {
-            comboMultiplier = ComboMultiplier.FullHouse;
-        }
+    else if (streak.length === 2 &&
+        ((streak[0] === 2 && streak[1] === 3) || (streak[0] === 3 && streak[1] === 2))) {
+        comboMultiplier = ComboMultiplier.FullHouse;
     }
-    return {winnings: Math.ceil((winnings + currWinnings) * specialMultiplier * comboMultiplier), freeSpins, spinString};
+    return { winnings: Math.ceil((winnings + currWinnings) * specialMultiplier * comboMultiplier), freeSpins, spinString: spinArr.join() };
 }
 
 async function execute(interaction: ChatInputCommandInteraction) {
@@ -101,14 +108,14 @@ async function execute(interaction: ChatInputCommandInteraction) {
         const totalWager = wager * numOfSpins;
         const balance = await getUserCringePoints(user.id) ?? 0;
         if (wager * numOfSpins > balance) {
-            await interaction.editReply({content: `You do not have enough points (Balance ${bold(balance.toLocaleString())}).`, files: ['https://i.kym-cdn.com/photos/images/original/002/508/125/847.jpg'] });
+            await interaction.editReply({ content: `You do not have enough points (Balance ${bold(balance.toLocaleString())}).`, files: ['https://i.kym-cdn.com/photos/images/original/002/508/125/847.jpg'] });
             return;
         }
         let bestSpin = '';
         let maxWinnings = -Infinity;
         let winnings = 0;
         let freeSpins = 0;
-        
+
         for (let i = 0; i < numOfSpins + freeSpins; i++) {
             const result = spin(wager);
             winnings += result.winnings;
@@ -118,30 +125,30 @@ async function execute(interaction: ChatInputCommandInteraction) {
                 bestSpin = result.spinString;
             }
         }
-        
+
         const profit = winnings - totalWager;
         slotsEmitter.emit('end', user, totalWager, profit, interaction.client, interaction.channelId);
 
-        const balanceFieldValue = `${balance.toLocaleString()} (${profit>0 ? '+' : ''}${profit.toLocaleString()})`;
+        const balanceFieldValue = `${balance.toLocaleString()} (${profit > 0 ? '+' : ''}${profit.toLocaleString()})`;
         const newBalanceFieldValue = (balance + profit).toLocaleString();
-    
+
         if (profit !== 0) {
-            await houseUserTransfer([{userId: user.id, points: profit}]);
-            await updateProfits([{userId: user.id, type: ProfitType.Slots, profit}]);
+            await houseUserTransfer([{ userId: user.id, points: profit }]);
+            await updateProfits([{ userId: user.id, type: ProfitType.Slots, profit }]);
         }
-        
+
         const embed = new EmbedBuilder()
-            .setAuthor({name: `${user.username}'s spin${numOfSpins > 1 ? 's' : ''}`, iconURL: user.displayAvatarURL()})
+            .setAuthor({ name: `${user.username}'s spin${numOfSpins > 1 ? 's' : ''}`, iconURL: user.displayAvatarURL() })
             .addFields(
-                {name: 'Points Bet', value: `${wager.toLocaleString()} ${(numOfSpins + freeSpins) > 1 ? `(x${numOfSpins}${freeSpins > 0 ? ` + ${freeSpins}` : ''})` : ''}`, inline: true},
-                {name: 'Winnings', value: `${winnings.toLocaleString()}`, inline: true},
-                {name: `Best ${emotes[Emotes.borpaSpin] ?? 'Spin'}`, value: `${bestSpin}`, inline: true},
-                {name: 'Balance ', value: balanceFieldValue, inline: true},
-                {name: 'New Balance ', value: newBalanceFieldValue, inline: true},
+                { name: 'Points Bet', value: `${wager.toLocaleString()} ${(numOfSpins + freeSpins) > 1 ? `(x${numOfSpins}${freeSpins > 0 ? ` + ${freeSpins}` : ''})` : ''}`, inline: true },
+                { name: 'Winnings', value: `${winnings.toLocaleString()}`, inline: true },
+                { name: `Best ${emotes[Emotes.borpaSpin] ?? 'Spin'}`, value: `${bestSpin}`, inline: true },
+                { name: 'Balance ', value: balanceFieldValue, inline: true },
+                { name: 'New Balance ', value: newBalanceFieldValue, inline: true },
             );
-        void interaction.editReply({embeds: [embed]});
+        void interaction.editReply({ embeds: [embed] });
     }
-    catch(err) {
+    catch (err) {
         console.log(err);
     }
 }
