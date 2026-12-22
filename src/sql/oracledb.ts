@@ -18,21 +18,31 @@ import { createTableStolenGoods } from './tables/stolen_goods';
 import { createTableDailyProgress } from './tables/daily_progress';
 import { createTableUpgrades, updateTableUpgrades } from './tables/upgrades';
 import { createTableDailyCoins } from './tables/daily_coins';
-import { createTableABCharacters, updateTableABCharacters } from './tables/ab_characters';
-import { createTableABInventory } from './tables/ab_inventory';
-import { createTableABEquipment } from './tables/ab_equipment';
+// import { createTableABCharacters, updateTableABCharacters } from './tables/ab_characters';
+// import { createTableABInventory } from './tables/ab_inventory';
+// import { createTableABEquipment } from './tables/ab_equipment';
 import { createTableCronMessage } from './tables/cron_message';
 import { createTableUserIntro } from './tables/user_intro';
 
-const createTableQueries = [createTableCurrentDisperseStreak, createTableDisperseStreakBreaks, createTableDisperseStreakHighscore, createTableGamersStats, createTableReminders, createTableTimeInVoice, createTableAudioCount, createTableUserIdPairs, createTableTimeInVoiceTogether, createTableCringePoints, createTableLottery, createTableLotteryTicket, createTableLotteryAutoBuy, createTableProfits, createTableStolenGoods, createTableDailyProgress, createTableUpgrades, createTableDailyCoins, createTableABCharacters, createTableABInventory, createTableABEquipment, createTableCronMessage, createTableUserIntro];
+const createTableQueries = [
+    createTableCurrentDisperseStreak, createTableDisperseStreakBreaks, createTableDisperseStreakHighscore, createTableGamersStats,
+    createTableReminders, createTableTimeInVoice, createTableAudioCount, createTableUserIdPairs, createTableTimeInVoiceTogether,
+    createTableCringePoints, createTableLottery, createTableLotteryTicket, createTableLotteryAutoBuy, createTableProfits,
+    createTableStolenGoods, createTableDailyProgress, createTableUpgrades, createTableDailyCoins,
+    // createTableABCharacters, createTableABInventory, createTableABEquipment,
+    createTableCronMessage, createTableUserIntro
+];
 
-const updateTableQueries = [...updateTableProfits, ...updateTableUpgrades, ...updateTableABCharacters];
+const updateTableQueries = [
+    ...updateTableProfits, ...updateTableUpgrades,
+    // ...updateTableABCharacters,
+];
 
 oracledb.autoCommit = true;
 if (process.env.ORACLEDB_POOL_MIN) oracledb.poolMin = parseInt(process.env.ORACLEDB_POOL_MIN);
 if (process.env.ORACLEDB_POOL_MAX) oracledb.poolMax = parseInt(process.env.ORACLEDB_POOL_MAX);
 
-const procedure =`
+const procedure = `
     declare
     nCount NUMBER;
     v_sql LONG;
@@ -58,11 +68,11 @@ async function initOracleDB() {
 
     const connection = await oracledb.getConnection();
 
-    for(const {name, query} of createTableQueries) {
+    for (const { name, query } of createTableQueries) {
         try {
-            await connection.execute(procedure, {name, query});
+            await connection.execute(procedure, { name, query });
         }
-        catch(err) {
+        catch (err) {
             console.error(`${name}: ${err}\n${query}`);
         }
     }
@@ -71,7 +81,7 @@ async function initOracleDB() {
         try {
             await connection.execute(query);
         }
-        catch(err) {
+        catch (err) {
             console.error(`${err}\n${query}`);
         }
     }
@@ -79,4 +89,4 @@ async function initOracleDB() {
     await connection.close();
 }
 
-export {initOracleDB};
+export { initOracleDB };
