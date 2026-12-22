@@ -18,7 +18,7 @@ import steal from './steal/steal';
 import blackjack from './blackjack/blackjack';
 import daily from './daily/daily';
 import upgrade from './upgrade/upgrade';
-import autoBattle from './auto-battler/auto-battler';
+// import autoBattle from './auto-battler/auto-battler';
 import cronMessage from './cron-message/cron-message';
 import setUserIntro from './set-user-intro';
 
@@ -43,7 +43,7 @@ const commandExecute = {
     [blackjack.name]: blackjack.execute,
     [daily.name]: daily.execute,
     [upgrade.name]: upgrade.execute,
-    [autoBattle.name]: autoBattle.execute,
+    // [autoBattle.name]: autoBattle.execute,
     [cronMessage.name]: cronMessage.execute,
     [setUserIntro.name]: setUserIntro.execute,
 };
@@ -75,7 +75,7 @@ const commandBuilders = [
     blackjack.commandBuilder,
     daily.commandBuilder,
     upgrade.commandBuilder,
-    autoBattle.commandBuilder,
+    // autoBattle.commandBuilder,
     cronMessage.commandBuilder,
     setUserIntro.commandBuilder,
 ];
