@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ChatInputCommandInteraction, ComponentType, SlashCommandSubcommandBuilder, StringSelectMenuBuilder, StringSelectMenuInteraction, StringSelectMenuOptionBuilder, bold } from 'discord.js';
+import { ActionRowBuilder, ChatInputCommandInteraction, ComponentType, MessageFlags, SlashCommandSubcommandBuilder, StringSelectMenuBuilder, StringSelectMenuInteraction, StringSelectMenuOptionBuilder, bold } from 'discord.js';
 import { timeInMS } from '../../../../util/util';
 import { getABCharInventory } from '../../../../sql/tables/ab_inventory';
 import { Weapon, WeaponId, weapons } from '../../../../autoBattler/Equipment/Weapons';
