@@ -2,18 +2,18 @@ import { GuildEmoji } from 'discord.js';
 import { Emotes } from '../../util/emotes';
 
 const slotsSymbols: {[key: string]: SlotsSymbol} = {
-    OMEGALAUGHING:  {pc: 0.125, mult: 2, emote: Emotes.OMEGALAUGHING, backupEmote: ''},
-    NOOO:           {pc: 0.15, mult: 2, emote: Emotes.NOOO, backupEmote: ''},
-    DESKCHAN:       {pc: 0.2, mult: 2, emote: Emotes.DESKCHAN, backupEmote: ''},
-    Clueless:       {pc: 0.25, mult: 2.5, emote: Emotes.Clueless, backupEmote: ''},
-    pawgchamp:      {pc: 0.3, mult: 3, emote: Emotes.pawgchamp, backupEmote: ''},
-    gachiBASS:      {pc: 0.35, mult: 3.5, emote: Emotes.gachiBASS, backupEmote: ''},
-    THIS:           {pc: 0.4, mult: 4, emote: Emotes.THIS, backupEmote: ''},
-    peepoYell:      {pc: 0.45, mult: 4.5, emote: Emotes.peepoYell, backupEmote: ''},
-    OkaygeBusiness: {pc: 0.5, mult: 5, emote: Emotes.OkaygeBusiness, backupEmote: ''},
-    vacation:       {pc: 0.6, mult: 5.5, emote: Emotes.vacation, backupEmote: ''},
-    borpaSpin:      {pc: 0.8, mult: 6, emote: Emotes.borpaSpin, backupEmote: ''},
-    ChugU:          {pc: 1, mult: 7, emote: Emotes.ChugU, backupEmote: ''}
+    OMEGALAUGHING:  {pc: 0.110, mult: 2, emote: Emotes.OMEGALAUGHING, backupEmote: ''},
+    NOOO:           {pc: 0.131, mult: 2, emote: Emotes.NOOO, backupEmote: ''},
+    DESKCHAN:       {pc: 0.176, mult: 2, emote: Emotes.DESKCHAN, backupEmote: ''},
+    Clueless:       {pc: 0.219, mult: 2.5, emote: Emotes.Clueless, backupEmote: ''},
+    pawgchamp:      {pc: 0.264, mult: 3, emote: Emotes.pawgchamp, backupEmote: ''},
+    gachiBASS:      {pc: 0.307, mult: 3.5, emote: Emotes.gachiBASS, backupEmote: ''},
+    THIS:           {pc: 0.351, mult: 4, emote: Emotes.THIS, backupEmote: ''},
+    peepoYell:      {pc: 0.394, mult: 4.5, emote: Emotes.peepoYell, backupEmote: ''},
+    OkaygeBusiness: {pc: 0.439, mult: 5, emote: Emotes.OkaygeBusiness, backupEmote: ''},
+    vacation:       {pc: 0.526, mult: 5.5, emote: Emotes.vacation, backupEmote: ''},
+    borpaSpin:      {pc: 0.702, mult: 6, emote: Emotes.borpaSpin, backupEmote: ''},
+    ChugU:          {pc: 0.877, mult: 7, emote: Emotes.ChugU, backupEmote: ''}
 };
 
 function repeatSymbolArray (symbol: SlotsSymbol, repeat: number) {
