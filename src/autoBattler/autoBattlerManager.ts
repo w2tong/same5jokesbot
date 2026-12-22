@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, EmbedBuilder, userMention } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, EmbedBuilder, MessageFlags, userMention } from 'discord.js';
 import { getABSelectedChar, updateABCharExp } from '../sql/tables/ab_characters';
 import { getRandomRange, timeInMS } from '../util/util';
 import Battle, { Side } from './Battle';
@@ -185,14 +185,17 @@ async function newPvPBattle(interaction: ChatInputCommandInteraction) {
 
     const buttonFilter = async (i: ButtonInteraction) => {
         if (i.user.id !== opponent.id) {
-            await i.reply({ content: 'You are not in this auto battle.', ephemeral: true });
+            await i.reply({
+                content: 'You are not in this auto battle.',
+                flags: MessageFlags.Ephemeral
+            });
             return false;
         }
         return true;
     };
 
     const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: 15 * timeInMS.minute, filter: buttonFilter });
-    buttonCollector.on('collect', async buttonInteraction => {
+    const handleButtonCollect = async (buttonInteraction: ButtonInteraction) => {
         await buttonInteraction.update({});
         buttonCollector.stop();
         if (buttonInteraction.customId === acceptButtonId) {
@@ -255,10 +258,16 @@ async function newPvPBattle(interaction: ChatInputCommandInteraction) {
         else {
             await buttonInteraction.editReply({ content: `${userMention(opponent.id)} declined the auto battle.`, embeds: [], components: [] });
         }
+    };
+    buttonCollector.on('collect', buttonInteraction => {
+        void handleButtonCollect(buttonInteraction);
     });
 
-    buttonCollector.on('end', async () => {
+    const handleButtonCollectorEnd = async () => {
         await reply.edit({ components: [] });
+    };
+    buttonCollector.on('end', () => {
+        void handleButtonCollectorEnd();
     });
 }
 

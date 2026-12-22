@@ -1,18 +1,21 @@
-import { AutocompleteInteraction, ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
+import { AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import audio from '../util/audioFileMap';
 import { updateUserIntro } from '../sql/tables/user_intro';
 
 async function execute(interaction: ChatInputCommandInteraction) {
     const audio = interaction.options.getString('audio') ?? null;
     await updateUserIntro(interaction.user.id, audio);
-    await interaction.reply({ content: `You set your intro to ${audio ?? 'Nothing'}.`, ephemeral: true });
+    await interaction.reply({
+        content: `You set your intro to ${audio ?? 'Nothing'}.`,
+        flags: MessageFlags.Ephemeral
+    });
 }
 
 async function autocomplete(interaction: AutocompleteInteraction) {
     const focusedValue = interaction.options.getFocused().toLowerCase();
     const choices = [];
     for (const [name, value] of Object.entries(audio)) {
-        choices.push({name, value});
+        choices.push({ name, value });
     }
     const filtered = choices.filter(choice => choice.name.toLowerCase().includes(focusedValue));
     await interaction.respond(

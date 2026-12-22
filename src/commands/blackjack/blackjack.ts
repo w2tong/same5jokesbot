@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, SlashCommandBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import BlackjackGame, { PlayerOption, PlayerOptions, maxDecks, maxWager } from './BlackjackGame';
 import { getUserCringePoints } from '../../sql/tables/cringe_points';
 
@@ -23,7 +23,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
     const blackjack = new BlackjackGame(user, numOfDecks, wager, balance, interaction.client, interaction.channelId);
     await blackjack.startGame();
     if (blackjack.isEnded()) {
-        await interaction.editReply({embeds: [blackjack.createEmbed()]});
+        await interaction.editReply({ embeds: [blackjack.createEmbed()] });
         return;
     }
 
@@ -51,11 +51,14 @@ async function execute(interaction: ChatInputCommandInteraction) {
     const buttonsRow = new ActionRowBuilder<ButtonBuilder>();
     buttonsRow.addComponents(hitButton, standButton);
 
-    await interaction.editReply({embeds: [blackjack.createEmbed()], components: [firstTurnButtonsRow]});
+    await interaction.editReply({ embeds: [blackjack.createEmbed()], components: [firstTurnButtonsRow] });
 
     const buttonFilter = async (i: ButtonInteraction) => {
         if (user.id !== i.user.id) {
-            await i.reply({content: 'You are not in this blackjack game.', ephemeral: true});
+            await i.reply({
+                content: 'You are not in this blackjack game.',
+                flags: MessageFlags.Ephemeral
+            });
             return false;
         }
         return true;
@@ -63,26 +66,32 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
     const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: BlackjackGame.idleTimeout, filter: buttonFilter });
 
-    buttonCollector.on('collect', async buttonInteraction => {
+    const handleButtonCollect = async (buttonInteraction: ButtonInteraction) => {
         buttonCollector.resetTimer();
         const input = await blackjack.input(buttonInteraction.customId as PlayerOption);
         // if (buttonInteraction.customId.split('-')[0] === 'Split') {
         //     void execute(interaction);
         // }
         if (input.valid) {
-            await buttonInteraction.update({embeds: [blackjack.createEmbed()], components: [buttonsRow]});
+            await buttonInteraction.update({ embeds: [blackjack.createEmbed()], components: [buttonsRow] });
             if (blackjack.isEnded()) buttonCollector.stop();
         }
         else {
-            await buttonInteraction.reply({content: input.msg ?? 'That action is invalid.', ephemeral: true});
+            await buttonInteraction.reply({ content: input.msg ?? 'That action is invalid.', flags: MessageFlags.Ephemeral });
         }
+    };
+    buttonCollector.on('collect', buttonInteraction => {
+        void handleButtonCollect(buttonInteraction);
     });
 
-    buttonCollector.on('end', async () => {
+    const handleButtonCollectorEnd = async () => {
         if (!blackjack.isEnded()) {
             await blackjack.input('Stand');
         }
-        await reply.edit({embeds: [blackjack.createEmbed()], components: []});
+        await reply.edit({ embeds: [blackjack.createEmbed()], components: [] });
+    };
+    buttonCollector.on('end', () => {
+        void handleButtonCollectorEnd();
     });
 }
 

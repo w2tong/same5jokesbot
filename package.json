@@ -26,7 +26,7 @@
   "scripts": {
     "start": "node dist/index.js",
     "dev": "nodemon src/index.ts",
-    "deploy": "ts-node src/deployCommands.ts",
+    "register-commands": "ts-node src/registerCommands.ts",
     "test": "jest",
     "sim": "ts-node src/simulateCasino.ts"
   },
@@ -41,7 +41,7 @@
   },
   "homepage": "https://github.com/w2tong/Same5JokesBot#readme",
   "devDependencies": {
-    "@types/jest": "^29.5.2",
+    "@types/jest": "^29.5.14",
     "@types/node": "^18.0.4",
     "@types/node-schedule": "^2.1.0",
     "@types/oracledb": "^5.2.4",

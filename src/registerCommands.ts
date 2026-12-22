@@ -15,10 +15,10 @@ async function registerCommands(guildId?: string) {
         }
         else {
             await rest.put(Routes.applicationGuildCommands(process.env.CLIENT_ID, guildId), {
-                body: commands 
+                body: commands
             });
         }
-        
+
         console.log(`Successfully registered application commands ${guildId ? ` for guild ${guildId}` : ''}.`);
     }
 }
