@@ -24,3 +24,16 @@ async function registerCommands(guildId?: string) {
 }
 
 export default registerCommands;
+
+if (require.main === module) {
+    if (!process.env.BOT_TOKEN || !process.env.CLIENT_ID) {
+        console.error('Cannot register application commands: BOT_TOKEN and CLIENT_ID must be set.');
+        process.exitCode = 1;
+    }
+    else {
+        registerCommands(process.env.GUILD_ID).catch((error) => {
+            console.error('Failed to register application commands:', error);
+            process.exitCode = 1;
+        });
+    }
+}
