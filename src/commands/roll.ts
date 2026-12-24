@@ -1,9 +1,10 @@
 import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
+import roll from '../util/roll';
 
 async function execute(interaction: ChatInputCommandInteraction) {
     const min = interaction.options.getInteger('min') ?? 1;
     const max = interaction.options.getInteger('max') ?? 100;
-    await interaction.reply(Math.floor(Math.random() * (max + 1 - min) + min).toString());
+    await interaction.reply(roll(min, max).toString());
 }
 
 const name = 'roll';

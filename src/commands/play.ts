@@ -14,12 +14,12 @@ async function execute(interaction: ChatInputCommandInteraction) {
     }
 
     const audio = interaction.options.getString('audio', true);
+    const played = joinVoicePlayAudio(interaction, audio);
 
     await interaction.reply({
-        content: `Playing ${audio}.`,
+        content: played ? `Playing ${audio}.` : `Could not find the audio file for ${audio}.`,
         flags: MessageFlags.Ephemeral
     });
-    joinVoicePlayAudio(interaction, audio);
 }
 
 async function autocomplete(interaction: AutocompleteInteraction) {

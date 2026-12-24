@@ -10,6 +10,7 @@ import { updateAudioCount } from './sql/tables/audio-count';
 import { RewardCooldown } from './cooldown';
 import { timeInMS } from './util/util';
 import audioFileMap from './util/audioFileMap';
+import { existsSync } from 'node:fs';
 
 interface GuildConnection {
     connection: VoiceConnection;
@@ -30,7 +31,7 @@ interface transcriberData {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call
 const transcriber = new Transcriber(process.env.WITAI_KEY);
 const timeout = 900_000; // Timeout in milliseconds 
-const guildConnections: { [key: string]: GuildConnection } = {};
+const guildConnections: { [key: string]: GuildConnection; } = {};
 const speakingTimeout = 100;
 const userSpeakingTimeout = new Set();
 const audioRewardCooldown = new RewardCooldown(60 * timeInMS.second, 100);
@@ -59,7 +60,7 @@ async function disconnectUser(client: Client, guildId: string, userId: string) {
         const user = await fetchGuildMember(client, guildId, userId);
         await user.voice.setChannel(null);
     }
-    catch(error) {
+    catch (error) {
         console.error(error);
     }
 }
@@ -85,11 +86,14 @@ function createPlayer(guildId: string): AudioPlayer {
             disconnectVoice(guildId);
         }, timeout);
     });
-    
+
     return player;
 }
 
-function joinVoicePlayAudio(input: ChatInputCommandInteraction|Message|VoiceState, audio: string, ) {
+function joinVoicePlayAudio(input: ChatInputCommandInteraction | Message | VoiceState, audio: string): boolean {
+    const audioPath = join(__dirname, `../audio/${audio}.mp3`);
+    if (!existsSync(audioPath)) return false;
+
     if (input.member instanceof GuildMember && input.guild && input.member.voice.channel) {
         const voiceConnection = {
             channelId: input.member.voice.channel.id,
@@ -98,27 +102,30 @@ function joinVoicePlayAudio(input: ChatInputCommandInteraction|Message|VoiceStat
         };
         joinVoice(voiceConnection, input.client);
         playAudioFile(audio, input.member.id, input.guild.id);
+        return true;
     }
+
+    return false;
 }
 
-function playAudioFile( audioFile: string, userId: string, guildId: string) {
+function playAudioFile(audioFile: string, userId: string, guildId: string) {
     if (!audioFile) return;
     if (!guildConnections[guildId]) return;
     const player = guildConnections[guildId].player;
     if (!player) return;
-    void updateAudioCount(userId, audioFile);
     const resource = createAudioResource(join(__dirname, `../audio/${audioFile}.mp3`));
+    void updateAudioCount(userId, audioFile);
     player.play(resource);
 }
 
 // Creates VoiceConnection and add event listeners
 let isRateLimited = false;
-let rateLimitedMessage: Message|null = null;
+let rateLimitedMessage: Message | null = null;
 function joinVoice(voiceConnection: voiceConnection, client: Client) {
     const guildId = voiceConnection.guildId;
 
     // Only update connection if connection to guild already exists
-    if (getVoiceConnection(guildId)&& guildConnections[guildId]) {
+    if (getVoiceConnection(guildId) && guildConnections[guildId]) {
         const connection = joinVoiceChannel({ ...voiceConnection, selfDeaf: false });
         guildConnections[guildId].connection = connection;
         return;
@@ -154,7 +161,7 @@ function joinVoice(voiceConnection: voiceConnection, client: Client) {
 
         // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
         transcriber.listen(connection.receiver, userId, user).then((data: transcriberData) => {
-    
+
             // Send rate limited message and return
             if (Object.keys(data.transcript).length === 0) {
                 if (isRateLimited === false) {
@@ -166,7 +173,7 @@ function joinVoice(voiceConnection: voiceConnection, client: Client) {
                 }
                 return;
             }
-    
+
             // Process text
             isRateLimited = false;
             if (rateLimitedMessage) {
@@ -176,11 +183,11 @@ function joinVoice(voiceConnection: voiceConnection, client: Client) {
             if (!data.transcript.text) return; // Return if no text
             const text = data.transcript.text.toLowerCase();
             const username = user.username;
-    
+
             // Log voice messages to console and discord channel
             const voiceTextLog = `${time(new Date(), 'T')} ${bold(username)}: ${text}`;
             if (voiceLogChannel) voiceLogChannel.send(voiceTextLog).catch(console.error);
-    
+
             // Stop audio voice command
             if (/bot,? (stop|shut up)/.test(text)) {
                 player.stop();
@@ -195,7 +202,7 @@ function joinVoice(voiceConnection: voiceConnection, client: Client) {
             if (/bot,? (leave|dc|disconnect|get out|disperse)/.test(text)) {
                 player.stop();
                 playAudioFile(audioFileMap.bajBaj, userId, guildId);
-                
+
                 const listener = () => {
                     disconnectVoice(guildId);
                     player.off(AudioPlayerStatus.Idle, listener);
@@ -203,10 +210,10 @@ function joinVoice(voiceConnection: voiceConnection, client: Client) {
                 player.once(AudioPlayerStatus.Idle, listener);
                 return;
             }
-    
+
             // Return if audio is already playing
             if (player.state.status === AudioPlayerStatus.Playing) return;
-    
+
             // Play any audio where text matches regex
             const audio = getAudioResponse(text);
             if (audio) {
