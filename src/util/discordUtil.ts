@@ -61,7 +61,10 @@ function createDispersersList(usersIdsStr: string) {
     for (const userId of userIds) {
         userIdCount[userId] = userIdCount[userId]+1 || 1;
     }
-    return Object.keys(userIdCount).map(userId => `${userMention(userId)} ${userIdCount[userId] > 1 ? '('+userIdCount[userId].toString()+')': ''}`).join('\n');
+    return Object.keys(userIdCount).map(userId => {
+        const count = userIdCount[userId];
+        return count > 1 ? `${userMention(userId)} (${count})` : userMention(userId);
+    }).join('\n');
 }
 
 function getBalanceStrings(bal: number, profit: number): { balance: string, newBalance: string} {
