@@ -1,5 +1,6 @@
 import play from './play';
 import roll from './roll';
+import rollFor from './roll-for';
 import disperse from './disperse/disperse';
 import gamersStats from './gamers-stats/gamer-stats';
 import reminder from './reminder/reminder';
@@ -25,6 +26,7 @@ import setUserIntro from './set-user-intro';
 const commandExecute = {
     [play.name]: play.execute,
     [roll.name]: roll.execute,
+    [rollFor.name]: rollFor.execute,
     [disperse.name]: disperse.execute,
     [gamersStats.name]: gamersStats.execute,
     [reminder.name]: reminder.execute,
@@ -57,6 +59,7 @@ const commandAutocomplete = {
 const commandBuilders = [
     play.commandBuilder,
     roll.commandBuilder,
+    rollFor.commandBuilder,
     disperse.commandBuilder,
     gamersStats.commandBuilder,
     reminder.commandBuilder,
