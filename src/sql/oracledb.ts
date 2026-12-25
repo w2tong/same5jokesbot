@@ -74,6 +74,7 @@ async function initOracleDB() {
                 await connection.execute(procedure, { name, query });
             } catch (err) {
                 console.error(`${name}: ${err}\n${query}`);
+                throw err;
             }
         }
 
@@ -82,6 +83,7 @@ async function initOracleDB() {
                 await connection.execute(query);
             } catch (err) {
                 console.error(`${err}\n${query}`);
+                throw err;
             }
         }
     } finally {

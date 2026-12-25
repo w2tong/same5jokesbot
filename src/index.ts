@@ -65,6 +65,7 @@ async function onReady() {
             markDatabaseAvailable();
             console.log('Done initializing Oracle DB.\n');
         } catch (error) {
+            if (!isDatabaseUnavailableError(error)) throw error;
             markDatabaseUnavailable();
             console.error('Oracle DB unavailable; starting in degraded mode.', error);
         }
