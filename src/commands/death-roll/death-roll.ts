@@ -100,7 +100,9 @@ async function execute(interaction: ChatInputCommandInteraction) {
         if (!deathRoll.isEnded()) {
             deathRoll.expire();
         }
-        void reply.edit({ embeds: [deathRoll.createEmbed()], components: [] });
+        void reply.edit({ embeds: [deathRoll.createEmbed()], components: [] }).catch((error: unknown) => {
+            console.error('Failed to finalize death roll:', error);
+        });
     });
 }
 
