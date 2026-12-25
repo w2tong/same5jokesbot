@@ -1,7 +1,6 @@
 import { Client, EmbedBuilder, User, bold, time } from 'discord.js';
 import { emptyEmbedFieldInline } from '../../util/discordUtil';
 import { timeInMS } from '../../util/util';
-
 import EventEmitter from 'events';
 import TypedEmitter from 'typed-emitter';
 import { updateCringePoints } from '../../sql/tables/cringe_points';
@@ -9,7 +8,7 @@ import { updateProfits, ProfitType } from '../../sql/tables/profits';
 
 type DeathRollEvents = {
     end: (winner: User, loser: User, wager: number, client: Client, channelId: string) => Promise<void>
-  }
+}
 const deathRollEmitter = new EventEmitter() as TypedEmitter<DeathRollEvents>;
 
 const deathRollers = new Set<string>();
@@ -17,31 +16,30 @@ const rollButtonId = 'roll';
 type Roll = {userId: string, roll: number};
 
 class DeathRoll {
-    private creator: User;
-    private opponent: User;
-    private wager: number;
-    private startingRoll: number;
+    private readonly creator: User;
+    private readonly opponent: User;
+    private readonly wager: number;
+    private readonly startingRoll: number;
     private currentRoll: number;
-    private _turnUser: User;
-    private rollHistory: Roll[] = [];
+    private turnUserValue: User;
+    private readonly rollHistory: Roll[] = [];
     private expired = false;
-    private static _idleTimeout: number = 60 * timeInMS.minute;
-    private client: Client;
-    private channelId: string;
+    private static readonly idleTimeoutMs = 60 * timeInMS.minute;
+    private readonly client: Client;
+    private readonly channelId: string;
 
     constructor(creator: User, opponent: User, wager: number, startingRoll: number, client: Client, channelId: string) {
         this.creator = creator;
         this.opponent = opponent;
         this.wager = wager;
         this.startingRoll = this.currentRoll = startingRoll;
-        this._turnUser = (Math.random() < 0.5) ? creator : opponent;
+        this.turnUserValue = (Math.random() < 0.5) ? creator : opponent;
         this.client = client;
         this.channelId = channelId;
     }
 
     createEmbed(): EmbedBuilder {
-        const turnUser = (this.turnUser === this.creator) ? this.creator : this.opponent;
-        
+        const turnUser = this.turnUserValue;
         const embed = new EmbedBuilder()
             .setTitle(`Death Roll ${this.isEnded() ? `(Winner: ${turnUser.username})` : this.expired ? '(Expired)' : ''}`)
             .addFields(
@@ -56,35 +54,37 @@ class DeathRoll {
                 emptyEmbedFieldInline,
                 {name: 'Roll History', value: this.rollHistory.length ? this.rollHistory.map(roll => `${roll.userId === this.creator.id ? this.creator : this.opponent} rolled ${bold(roll.roll.toLocaleString())}`).join('\n') : 'None'}
             );
-        if (!this.isEnded()) {
+        if (!this.isEnded() && !this.expired) {
             embed.addFields(
-                {name: 'Expires', value: `${time(new Date(Date.now() + DeathRoll._idleTimeout), 'R')}`}
+                {name: 'Expires', value: `${time(new Date(Date.now() + DeathRoll.idleTimeoutMs), 'R')}`}
             );
         }
         return embed;
     }
 
     async roll(userId: string): Promise<{ correctUser: boolean; ended: boolean; }> {
-        if (userId === this.turnUser.id) {
-            this._turnUser = (this.turnUser === this.creator) ? this.opponent : this.creator;
-            this.currentRoll = Math.ceil(Math.random() * this.currentRoll);
-            this.rollHistory.push({userId, roll: this.currentRoll});
-            if (this.currentRoll === 1) {
-                const {winner, loser} = this.getResults();
-                deathRollEmitter.emit('end', winner, loser, this.wager, this.client, this.channelId);
-                await updateCringePoints([
-                    {userId: winner.id, points: this.wager},
-                    {userId: loser.id, points: -this.wager}
-                ]);
-                void updateProfits([
-                    {userId: winner.id, type: ProfitType.DeathRoll, profit: this.wager},
-                    {userId: loser.id, type: ProfitType.DeathRoll, profit: -this.wager}
-                ]);
-                return {correctUser: true, ended: true};
-            }
-            return {correctUser: true, ended: false};
+        if (this.isEnded() || this.expired || userId !== this.turnUserValue.id) {
+            return {correctUser: false, ended: this.isEnded()};
         }
-        return {correctUser: false, ended: false};
+
+        const rollingUser = this.turnUserValue;
+        this.turnUserValue = rollingUser === this.creator ? this.opponent : this.creator;
+        this.currentRoll = Math.floor(Math.random() * this.currentRoll) + 1;
+        this.rollHistory.push({userId, roll: this.currentRoll});
+
+        if (!this.isEnded()) return {correctUser: true, ended: false};
+
+        const {winner, loser} = this.getResults();
+        deathRollEmitter.emit('end', winner, loser, this.wager, this.client, this.channelId);
+        await updateCringePoints([
+            {userId: winner.id, points: this.wager},
+            {userId: loser.id, points: -this.wager}
+        ]);
+        await updateProfits([
+            {userId: winner.id, type: ProfitType.DeathRoll, profit: this.wager},
+            {userId: loser.id, type: ProfitType.DeathRoll, profit: -this.wager}
+        ]);
+        return {correctUser: true, ended: true};
     }
 
     isEnded(): boolean {
@@ -92,22 +92,25 @@ class DeathRoll {
     }
 
     expire(): void {
-        this.expired = true;
+        if (!this.isEnded()) this.expired = true;
     }
 
     isExpired(): boolean {
         return this.expired;
     }
 
-    getResults() {
-        return this._turnUser === this.creator ? {winner: this.creator, loser: this.opponent} : {winner: this.opponent, loser: this.creator};
+    getResults(): {winner: User, loser: User} {
+        return this.turnUserValue === this.creator
+            ? {winner: this.creator, loser: this.opponent}
+            : {winner: this.opponent, loser: this.creator};
     }
-    get turnUser(){
-        return this._turnUser;
+
+    get turnUser() {
+        return this.turnUserValue;
     }
 
     static get idleTimeout() {
-        return DeathRoll._idleTimeout;
+        return DeathRoll.idleTimeoutMs;
     }
 }
 

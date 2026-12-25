@@ -90,7 +90,10 @@ async function execute(interaction: ChatInputCommandInteraction) {
         }
     };
     buttonCollector.on('collect', buttonInteraction => {
-        void handleRollButton(buttonInteraction);
+        void handleRollButton(buttonInteraction).catch((error: unknown) => {
+            console.error('Failed to process death roll button:', error);
+            buttonCollector.stop();
+        });
     });
 
     buttonCollector.on('end', () => {
