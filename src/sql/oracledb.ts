@@ -68,25 +68,25 @@ async function initOracleDB() {
 
     const connection = await oracledb.getConnection();
 
-    for (const { name, query } of createTableQueries) {
-        try {
-            await connection.execute(procedure, { name, query });
+    try {
+        for (const { name, query } of createTableQueries) {
+            try {
+                await connection.execute(procedure, { name, query });
+            } catch (err) {
+                console.error(`${name}: ${err}\n${query}`);
+            }
         }
-        catch (err) {
-            console.error(`${name}: ${err}\n${query}`);
-        }
-    }
 
-    for (const query of updateTableQueries) {
-        try {
-            await connection.execute(query);
+        for (const query of updateTableQueries) {
+            try {
+                await connection.execute(query);
+            } catch (err) {
+                console.error(`${err}\n${query}`);
+            }
         }
-        catch (err) {
-            console.error(`${err}\n${query}`);
-        }
+    } finally {
+        await connection.close();
     }
-
-    await connection.close();
 }
 
 export { initOracleDB };
