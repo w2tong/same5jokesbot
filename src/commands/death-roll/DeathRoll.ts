@@ -3,8 +3,8 @@ import { emptyEmbedFieldInline } from '../../util/discordUtil';
 import { timeInMS } from '../../util/util';
 import EventEmitter from 'events';
 import TypedEmitter from 'typed-emitter';
-import { updateCringePoints } from '../../sql/tables/cringe_points';
-import { updateProfits, ProfitType } from '../../sql/tables/profits';
+import { updatePointsAndProfits } from '../../sql/points-and-profits';
+import { ProfitType } from '../../sql/tables/profits';
 
 type DeathRollEvents = {
     end: (winner: User, loser: User, wager: number, client: Client, channelId: string) => Promise<void>
@@ -75,15 +75,17 @@ class DeathRoll {
         if (!this.isEnded()) return {correctUser: true, ended: false};
 
         const {winner, loser} = this.getResults();
+        await updatePointsAndProfits(
+            [
+                {userId: winner.id, points: this.wager},
+                {userId: loser.id, points: -this.wager}
+            ],
+            [
+                {userId: winner.id, type: ProfitType.DeathRoll, profit: this.wager},
+                {userId: loser.id, type: ProfitType.DeathRoll, profit: -this.wager}
+            ],
+        );
         deathRollEmitter.emit('end', winner, loser, this.wager, this.client, this.channelId);
-        await updateCringePoints([
-            {userId: winner.id, points: this.wager},
-            {userId: loser.id, points: -this.wager}
-        ]);
-        await updateProfits([
-            {userId: winner.id, type: ProfitType.DeathRoll, profit: this.wager},
-            {userId: loser.id, type: ProfitType.DeathRoll, profit: -this.wager}
-        ]);
         return {correctUser: true, ended: true};
     }
 
