@@ -16,7 +16,8 @@ import { exitCode } from 'process';
 import registerCommands from './registerCommands';
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates] });
-let owner: User;
+let owner: User | undefined;
+let isHandlingUncaughtException = false;
 
 const safe = <Args extends unknown[]>(handler: (...args: Args) => Promise<void> | void) =>
     (...args: Args): void => {
@@ -100,7 +101,7 @@ async function onReady() {
     //     }
     // }
 
-    owner.send('Same5JokesBot online.').catch(console.error);
+    owner?.send('Same5JokesBot online.').catch(console.error);
 }
 
 // On messages
@@ -131,16 +132,47 @@ process.on('exit', () => {
 
 process.on('uncaughtException', (err) => {
     console.error(err);
-    owner.send(`${err.name}\n${err.message}`)
-        .catch(console.error)
-        .finally(() => {
+    if (isHandlingUncaughtException) {
+        process.exit(1);
+        return;
+    }
+    isHandlingUncaughtException = true;
+
+    const shutdownTimeout = setTimeout(() => {
+        console.error('Shutdown timed out.');
+        process.exit(1);
+    }, 10_000);
+
+    const currentOwner = owner;
+    const notifyOwner = currentOwner
+        ? Promise.resolve()
+            .then(() => currentOwner.send(`${err.name}\n${err.message}`))
+            .catch((sendError: unknown) => console.error('Failed to notify owner:', sendError))
+        : Promise.resolve();
+    let notificationTimeout: ReturnType<typeof setTimeout> | undefined;
+    const notificationTimedOut = new Promise<void>((resolve) => {
+        notificationTimeout = setTimeout(() => {
+            console.error('Timed out notifying owner.');
+            resolve();
+        }, 5_000);
+    });
+
+    if (!currentOwner) {
+        console.error('Owner is unavailable; skipping error notification.');
+    }
+
+    void Promise.race([notifyOwner, notificationTimedOut])
+        .then(() => {
+            if (notificationTimeout) clearTimeout(notificationTimeout);
             console.log('Destroying Discord client.');
-            client.destroy()
-                .then(() => console.log('Discord client destroyed.'))
-                .catch(err => console.error(err))
-                .finally(() =>
-                    process.exit(1)
-                );
+            return client.destroy();
+        })
+        .then(() => console.log('Discord client destroyed.'))
+        .catch((destroyError: unknown) => console.error('Failed to destroy Discord client:', destroyError))
+        .finally(() => {
+            if (notificationTimeout) clearTimeout(notificationTimeout);
+            clearTimeout(shutdownTimeout);
+            process.exit(1);
         });
 });
 
