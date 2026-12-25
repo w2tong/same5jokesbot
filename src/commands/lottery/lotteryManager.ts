@@ -1,11 +1,13 @@
 import schedule from 'node-schedule';
 import { dateToDbString, getRandomRange, timeInMS } from '../../util/util';
-import { Lottery, getActiveLottery, getCurrentLottery, insertLottery, updateJackpot } from '../../sql/tables/lottery';
+import { Lottery, getActiveLottery, getCurrentLottery, insertLottery } from '../../sql/tables/lottery';
 import { getUserCringePoints, houseUserTransfer } from '../../sql/tables/cringe_points';
-import { JackpotWinner, LotteryTicket, getJackpotWinners, getUnclaimedUsers, getUserLotteryTickets, insertLotteryTicket, claimLotteryTickets, getUnclaimedUserTicketsCount } from '../../sql/tables/lottery_ticket';
+import { JackpotWinner, LotteryTicket, getJackpotWinners, getUnclaimedUsers, getUserLotteryTickets, claimLotteryTickets, getUnclaimedUserTicketsCount } from '../../sql/tables/lottery_ticket';
 import { ChannelType, Client, EmbedBuilder, User, bold, roleMention, time, userMention } from 'discord.js';
 import { emptyEmbedFieldInline, fetchChannel, fetchUser, header, MessageEmbedLimit } from '../../util/discordUtil';
 import { ProfitType, updateProfits } from '../../sql/tables/profits';
+import { buyLotteryTicket } from '../../sql/lottery-purchase';
+import { logError } from '../../logger';
 import EventEmitter from 'events';
 import TypedEmitter from 'typed-emitter';
 import { getAllLotteryAutoBuy } from '../../sql/tables/lottery_auto_buy';
@@ -155,10 +157,15 @@ async function buyTicket(user: User, numbers: number[], client: Client, channelI
         }
     }
 
-    await houseUserTransfer([{userId: user.id, points: -price}]);
-    await updateProfits([{userId: user.id, type: ProfitType.Lottery, profit: -price}]);
-    await updateJackpot(lottery.ID, price * 0.5);
-    await insertLotteryTicket(lottery.ID, user.id, numbers.join(','));
+    try {
+        await buyLotteryTicket(lottery.ID, user.id, numbers.join(','), price);
+    } catch (err) {
+        logError(err);
+        const message = err instanceof Error && err.message.includes('Insufficient points')
+            ? `You do not have enough points (${price}).`
+            : 'There was an error buying your lottery ticket. Please try again later.';
+        return { success: false, res: message };
+    }
 
     lotteryEmitter.emit('buy', user, 1, client, channelId);
 
