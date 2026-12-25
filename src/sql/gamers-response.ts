@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from './database-availability';
 import { selectExecuteOptions } from './query-options';
 
 type GamersResponse = 'Rise up!' | 'Disperse!' | 'Discharge!';
@@ -93,7 +94,7 @@ async function processGamersResponse(
     userId: string,
     response: GamersResponse,
 ): Promise<GamersStreakResult> {
-    const connection = await oracledb.getConnection();
+    const connection = await getDatabaseConnection();
 
     try {
         const streakDate = new Date().toISOString().slice(0, 19).replace('T', ' ');

@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableLotteryAutoBuy = {
@@ -17,7 +18,7 @@ VALUES (:userId)
 
 async function insertLotteryAutoBuy(userId: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(insertQuery, {userId});
         await connection.close();
     }
@@ -32,7 +33,7 @@ WHERE user_id = :userId
 `;
 async function deleteLotteryAutoBuy(userId: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(deleteQuery, {userId});
         await connection.close();
     }
@@ -52,7 +53,7 @@ WHERE user_id = :userId
 `;
 async function getUserLotteryAutoBuy(userId: string): Promise<string | null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<LotteryAutoBuy> = await connection.execute(getUserQuery, {userId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -71,7 +72,7 @@ FROM lottery_auto_buy
 `;
 async function getAllLotteryAutoBuy(): Promise<string[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<LotteryAutoBuy> = await connection.execute(getAllQuery, {}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {

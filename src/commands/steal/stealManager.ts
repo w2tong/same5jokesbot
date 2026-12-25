@@ -10,6 +10,7 @@ import EventEmitter from 'events';
 import TypedEmitter from 'typed-emitter';
 import { emptyUserUpgrades, userUpgrades } from '../../upgrades/upgradeManager';
 import { upgrades } from '../../upgrades/upgrades';
+import { isDatabaseAvailable } from '../../sql/database-availability';
 
 type StealEvents = {
     steal: (user: User, amount: number, client: Client, channelId: string) => Promise<void>
@@ -40,7 +41,9 @@ function scheduleSteal(stealerId: string, victimId: string, points: number, time
     }
 
     job.on('success',  () => {
-        void deleteStolenGood(job.name);
+        if (isDatabaseAvailable()) {
+            void deleteStolenGood(job.name).catch((error: unknown) => console.error(error));
+        }
         stolenGoods.get(stealerId)?.delete(job.name);
     });
 
@@ -224,7 +227,7 @@ async function loadStolenGoods() {
     for (const {ID, STEALER_ID, VICTIM_ID, POINTS, TIME} of stolenGoodsToLoad) {
         const time = new Date(`${TIME} UTC`).getTime();
         if (time <= Date.now()) {
-            void deleteStolenGood(ID);
+            void deleteStolenGood(ID).catch((error: unknown) => console.error(error));
             continue;
         }
         scheduleSteal(STEALER_ID, VICTIM_ID, POINTS, time, ID);

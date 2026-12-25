@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableDisperseStreakHighscore = {
@@ -29,7 +30,7 @@ interface DisperseStreakHighscore {
 }
 async function getDisperseStreakHighscore(guildId: string): Promise<DisperseStreakHighscore|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<DisperseStreakHighscore> = await connection.execute(getQuery, {guildId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {

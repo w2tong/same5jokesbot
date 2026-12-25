@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableTimeInVoice = {
@@ -56,7 +57,7 @@ async function getTimeInVoice(userId: string, guildId: string, dateRange?: strin
                 break;
         }
 
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<TimeInVoice> = await connection.execute(query, {userId, guildId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {
@@ -83,7 +84,7 @@ ORDER BY start_date ASC
 
 async function getUserLast30DaysTimeInVoice(userId: string, guildId: string): Promise<TimeInVoiceByDate[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<TimeInVoiceByDate> = await connection.execute(getUserLast30DaysQuery, {userId, guildId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -111,7 +112,7 @@ ORDER BY milliseconds DESC
 
 async function getGuildLast30DaysTimeInVoice(guildId: string): Promise<TimeInVoiceByUser[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<TimeInVoiceByUser> = await connection.execute(getGuildLast30DaysQuery, {guildId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -139,7 +140,7 @@ type TimeInVoiceUpdate = {userId: string, guildId: string, startDate:string, tim
 async function updateTimeInVoice(arr: TimeInVoiceUpdate[]) {
     if (arr.length === 0) return;
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         for (const {userId, guildId, startDate, time} of arr) {
             await connection.execute(updateQuery, {userId, guildId, startDate, time});
         }

@@ -1,5 +1,6 @@
 import oracledb from 'oracledb';
 import { purchaseUpgrade } from './upgrade-purchase';
+import { markDatabaseAvailable } from './database-availability';
 
 const connection = {
     execute: jest.fn(),
@@ -11,6 +12,7 @@ const getConnection = jest.spyOn(oracledb, 'getConnection') as jest.MockedFuncti
 
 beforeEach(() => {
     jest.clearAllMocks();
+    markDatabaseAvailable();
     connection.execute.mockResolvedValue({ rowsAffected: 1 });
     connection.commit.mockResolvedValue(undefined);
     connection.rollback.mockResolvedValue(undefined);

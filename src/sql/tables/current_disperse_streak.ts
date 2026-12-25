@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableCurrentDisperseStreak = {
@@ -27,7 +28,7 @@ interface CurrentDisperseStreak {
 async function getCurrentDisperseStreak(guildId: string): Promise<CurrentDisperseStreak> {
     let connection: oracledb.Connection | undefined;
     try {
-        connection = await oracledb.getConnection();
+        connection = await getDatabaseConnection();
         const result: oracledb.Result<CurrentDisperseStreak> = await connection.execute(getQuery, { guildId }, selectExecuteOptions);
         if (result && result.rows && result.rows[0]) {
             return result.rows[0];

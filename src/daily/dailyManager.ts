@@ -11,6 +11,7 @@ import { lotteryEmitter } from '../commands/lottery/lotteryManager';
 import { stealEmitter } from '../commands/steal/stealManager';
 import { deathRollEmitter } from '../commands/death-roll/DeathRoll';
 import { completeDailyReward } from '../sql/daily-completion';
+import { isDatabaseAvailable } from '../sql/database-availability';
 
 let currDailies: Set<DailyId> = new Set<DailyId>();
 function generateDailies(num: number) {
@@ -47,6 +48,7 @@ if (process.env.NODE_ENV === 'development') {
 
 function scheduleDailiesCronJob(client: Client) {
     schedule.scheduleJob(cronJobTime, async function () {
+        if (!isDatabaseAvailable()) return;
         generateDailies(DailliesPerDay);
         userDailies = {};
         await truncateDailyProgress();
@@ -76,6 +78,7 @@ function scheduleDailiesCronJob(client: Client) {
 }
 
 async function updateDaily(dailyId: DailyId, userId: string, progInc: number) {
+    if (!isDatabaseAvailable()) return;
     if (currDailies.has(dailyId) && userDailies[userId]) {
         const daily = userDailies[userId][dailyId];
         if (daily.completed) return;
@@ -85,6 +88,7 @@ async function updateDaily(dailyId: DailyId, userId: string, progInc: number) {
 }
 
 async function completeDaily(dailyId: DailyId, user: User, client: Client, channelId?: string) {
+    if (!isDatabaseAvailable()) return;
     if (currDailies.has(dailyId) && userDailies[user.id]) {
         const daily = userDailies[user.id][dailyId];
         if (daily.completed) return;

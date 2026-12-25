@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { markDatabaseAvailable } from '../database-availability';
 import {
     getAllUserCringePoints,
     getTopCringePoints,
@@ -19,6 +20,7 @@ const originalClientId = process.env.CLIENT_ID;
 
 beforeEach(() => {
     jest.clearAllMocks();
+    markDatabaseAvailable();
     connection.execute.mockResolvedValue({});
     connection.commit.mockResolvedValue(undefined);
     connection.rollback.mockResolvedValue(undefined);

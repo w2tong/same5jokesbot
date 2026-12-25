@@ -41,6 +41,9 @@ ORACLEDB_CONN_STR=connection string
 UV_THREADPOOL_SIZE=4
 ORACLEDB_POOL_MIN=1
 ORACLEDB_POOL_MAX=4
+# Optional. Set to false for local development without Oracle DB; database-backed commands are disabled.
+# Defaults to true.
+# DATABASE_ENABLED=false
 
 # Wholesome Sisters
 MAIN_CHANNEL_ID=text channel id

@@ -3,6 +3,7 @@ import schedule from 'node-schedule';
 import { CringePointsUpdate, getAllUserCringePoints, houseUserTransfer } from './sql/tables/cringe_points';
 import { MessageEmbedLimit, UsersPerEmbed, emptyEmbedFieldInline, fetchChannel } from './util/discordUtil';
 import { ProfitType, ProfitsUpdate, updateProfits } from './sql/tables/profits';
+import { isDatabaseAvailable } from './sql/database-availability';
 
 const dailyTaxBracket: { [key: number]: number; } = {
     0: 0,
@@ -111,6 +112,7 @@ function createWelfareResponse(welfareTotal: number, userIds: string[], balances
 // Daily tax/welfare
 function scheduleDailyTaxWelfareCronJob(client: Client) {
     schedule.scheduleJob(cronJobTime, async function () {
+        if (!isDatabaseAvailable()) return;
         if (!process.env.CLIENT_ID) return;
 
         // Calculate taxes
@@ -139,7 +141,7 @@ function scheduleDailyTaxWelfareCronJob(client: Client) {
         }
         // Update user points and profits with taxes
         await houseUserTransfer(taxUpdates);
-        void updateProfits(taxProfitUpdates);
+        void updateProfits(taxProfitUpdates).catch(console.error);
 
         // Send tax embed message
         if (process.env.CASINO_CHANNEL_ID) {
@@ -184,7 +186,7 @@ function scheduleDailyTaxWelfareCronJob(client: Client) {
         }
         // Update user points and profits with welfare
         await houseUserTransfer(welfareUpdates);
-        void updateProfits(welfareProfitUpdates);
+        void updateProfits(welfareProfitUpdates).catch(console.error);
 
         // Send welfare embed message
         if (process.env.CASINO_CHANNEL_ID) {

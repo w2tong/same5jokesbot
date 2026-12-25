@@ -11,6 +11,7 @@ import { logError } from '../../logger';
 import EventEmitter from 'events';
 import TypedEmitter from 'typed-emitter';
 import { getAllLotteryAutoBuy } from '../../sql/tables/lottery_auto_buy';
+import { isDatabaseAvailable } from '../../sql/database-availability';
 
 type LotteryEvents = {
     buy: (user: User, tickets: number, client: Client, channelId: string) => Promise<void>
@@ -89,6 +90,7 @@ async function processUnclaimedLotteryTickets(
 
 function scheduleNewLotteryCronJob(client: Client) {
     schedule.scheduleJob(startCronJobTime, async function() {
+        if (!isDatabaseAvailable()) return;
         const lottery = await getCurrentLottery();
         const channel = await getCasinoTextChannel(client);
         if (!channel) return;
@@ -119,6 +121,7 @@ function scheduleNewLotteryCronJob(client: Client) {
 
 function scheduleEndLotteryCronJob(client: Client) {
     schedule.scheduleJob(endCronJobTime, async function() {
+        if (!isDatabaseAvailable()) return;
         const lottery = await getCurrentLottery();
         const channel = await getCasinoTextChannel(client);
         if (!channel) return;
@@ -137,6 +140,7 @@ function scheduleEndLotteryCronJob(client: Client) {
 
 function scheduleLotteryAutoBuyCronJob(client: Client) {
     schedule.scheduleJob(autoBuyCronJobTime, async function() {
+        if (!isDatabaseAvailable()) return;
         const channel = await getCasinoTextChannel(client);
         if (!channel) return;
 

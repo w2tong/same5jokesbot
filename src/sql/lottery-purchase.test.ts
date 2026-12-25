@@ -1,5 +1,6 @@
 import oracledb from 'oracledb';
 import { buyLotteryTicket } from './lottery-purchase';
+import { markDatabaseAvailable } from './database-availability';
 
 const connection = {
     execute: jest.fn(),
@@ -12,6 +13,7 @@ const originalClientId = process.env.CLIENT_ID;
 
 beforeEach(() => {
     jest.clearAllMocks();
+    markDatabaseAvailable();
     process.env.CLIENT_ID = 'house-id';
     connection.execute.mockResolvedValue({ rowsAffected: 1 });
     connection.commit.mockResolvedValue(undefined);

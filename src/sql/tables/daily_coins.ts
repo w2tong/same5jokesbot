@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableDailyCoins = {
@@ -23,7 +24,7 @@ WHERE user_id = :userId
 
 async function getDailyCoins(userId: string): Promise<number|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<DailyCoins> = await connection.execute(getUserQuery, {userId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -49,7 +50,7 @@ MERGE INTO daily_coins dest
 
 async function updateDailyCoins(userId: string, coins: number) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(updateQuery, {userId, coins});
         await connection.close();
     }

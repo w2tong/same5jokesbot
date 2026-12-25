@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableStolenGoods = {
@@ -28,7 +29,7 @@ interface StolenGood {
 }
 async function getStolenGoods(): Promise<StolenGood[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<StolenGood> = await connection.execute(getQuery, {}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {
@@ -48,7 +49,7 @@ VALUES( :id, :stealerId, :victimId, :points, TO_TIMESTAMP(:time, 'YYYY-MM-DD HH2
 
 async function insertStolenGood(id: string, stealerId: string, victimId: string, points: number, time: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(insertQuery, {id, stealerId, victimId, points, time});
         await connection.close();
         return true;
@@ -65,7 +66,7 @@ WHERE id = :id
 `;
 async function deleteStolenGood(id: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(deleteQuery, {id});
         await connection.close();
         return true;
@@ -82,7 +83,7 @@ WHERE stealer_id = :userId
 `;
 async function deleteUserStolenGoods(userId: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(deleteUserQuery, {userId});
         await connection.close();
         return true;
@@ -101,7 +102,7 @@ ORDER BY time ASC
 `;
 async function getUserStolenGoods(userId: string): Promise<StolenGood[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<StolenGood> = await connection.execute(getUserQuery, {userId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {

@@ -2,6 +2,7 @@ import { Client, EmbedBuilder, User } from 'discord.js';
 import * as dailyProgress from '../sql/tables/daily_progress';
 import * as discordUtil from '../util/discordUtil';
 import * as dailyCompletion from '../sql/daily-completion';
+import { markDatabaseAvailable } from '../sql/database-availability';
 import { lotteryEmitter } from '../commands/lottery/lotteryManager';
 import * as dailyManager from './dailyManager';
 
@@ -28,6 +29,7 @@ const completeDailyReward = jest.spyOn(dailyCompletion, 'completeDailyReward');
 
 beforeEach(() => {
     jest.clearAllMocks();
+    markDatabaseAvailable();
     getDailyProgress.mockResolvedValue([]);
     updateDailyProgress.mockResolvedValue(undefined);
     fetchChannel.mockResolvedValue(channel as never);

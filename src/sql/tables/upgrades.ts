@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 import { UpgradeId } from '../../upgrades/upgradeManager';
 import { upgradeIds } from '../../upgrades/upgrades';
@@ -40,7 +41,7 @@ WHERE user_id = :userId
 
 async function getUserUpgrades(userId: string): Promise<UpgradeRow[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<UpgradeRow> = await connection.execute(getUserQuery, {userId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -60,7 +61,7 @@ FROM upgrades
 
 async function getAllUpgrades(): Promise<UpgradeRow[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<UpgradeRow> = await connection.execute(getAllQuery, {}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -86,7 +87,7 @@ MERGE INTO upgrades dest
 
 async function updateUpgrades(userId: string, upgradeId: UpgradeId) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(updateQuery, {userId, upgradeId});
         await connection.close();
     }

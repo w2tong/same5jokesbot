@@ -1,4 +1,4 @@
-import oracledb from 'oracledb';
+import { getDatabaseConnection } from './database-availability';
 import { ProfitType } from './tables/profits';
 
 const debitPointsQuery = `
@@ -44,7 +44,7 @@ async function buyLotteryTicket(lotteryId: string, userId: string, numbers: stri
         throw new Error('buyLotteryTicket: CLIENT_ID is not configured');
     }
 
-    const connection = await oracledb.getConnection();
+    const connection = await getDatabaseConnection();
     try {
         const debitResult = await connection.execute(
             debitPointsQuery,

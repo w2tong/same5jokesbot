@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from './database-availability';
 
 interface DailyRewardBalances {
     points: number;
@@ -54,7 +55,7 @@ async function completeDailyReward(
     maxProgress: number,
     reward: number,
 ): Promise<DailyRewardBalances | null> {
-    const connection = await oracledb.getConnection();
+    const connection = await getDatabaseConnection();
 
     try {
         const result = await connection.execute(

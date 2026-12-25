@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableDisperseStreakBreaks = {
@@ -24,7 +25,7 @@ interface DisperseStreakBreaks{
 }
 async function getDisperseStreakBreaks(userId: string): Promise<DisperseStreakBreaks|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<DisperseStreakBreaks> = await connection.execute(getQuery, {userId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows[0]) {
@@ -50,7 +51,7 @@ interface TopDisperseStreakBreaks {
 }
 async function getTopDisperseStreakBreaks(): Promise<TopDisperseStreakBreaks[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<TopDisperseStreakBreaks> = await connection.execute(getTopDisperseStreakBreaksQuery, {}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {

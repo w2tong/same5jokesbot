@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableLotteryTicket = {
@@ -23,7 +24,7 @@ VALUES (:lotteryId, :userId, :numbers)
 
 async function insertLotteryTicket(lotteryId: string, userId: string, numbers: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(insertQuery, {lotteryId, userId, numbers});
         await connection.close();
     }
@@ -48,7 +49,7 @@ AND lottery_id = :lotteryId
 
 async function getUserLotteryTickets(userId: string, lotteryId: string): Promise<LotteryTicket[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<LotteryTicket> = await connection.execute(getUserQuery, {userId, lotteryId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -70,7 +71,7 @@ GROUP BY user_id
 `;
 async function getUnclaimedUsers(lotteryId: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<string> = await connection.execute(getUnclaimedUsersQuery, {lotteryId});
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -96,7 +97,7 @@ GROUP BY user_id
 `;
 async function getUnclaimedUserTicketsCount(lotteryId: string, userId: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<UnclaimedTicketsCount> = await connection.execute(getUnclaimedUserTicketsCountQuery, {lotteryId, userId});
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -123,7 +124,7 @@ GROUP BY user_id
 `;
 async function getJackpotWinners(lotteryId: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<JackpotWinner> = await connection.execute(getJackpotWinnersQuery, {lotteryId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -148,7 +149,7 @@ const claimTicketsBindDefs = {
 };
 async function claimLotteryTickets(updates: Array<{lotteryId: string, userId: string}>) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.executeMany(claimLotteryTicketsQuery, updates, {bindDefs: claimTicketsBindDefs});
         await connection.close();
     }

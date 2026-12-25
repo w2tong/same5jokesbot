@@ -1,4 +1,4 @@
-import oracledb from 'oracledb';
+import { getDatabaseConnection } from './database-availability';
 
 const deductPointsQuery = `
 UPDATE cringe_points
@@ -19,7 +19,7 @@ MERGE INTO daily_coins dest
 `;
 
 async function buyDailyCoins(userId: string, amount: number, cost: number): Promise<void> {
-    const connection = await oracledb.getConnection();
+    const connection = await getDatabaseConnection();
 
     try {
         const result = await connection.execute(

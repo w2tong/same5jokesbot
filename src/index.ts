@@ -14,6 +14,7 @@ import { loadDailyProgress } from './daily/dailyManager';
 import { loadUpgrades } from './upgrades/upgradeManager';
 import { exitCode } from 'process';
 import registerCommands from './registerCommands';
+import { isDatabaseAvailable, isDatabaseUnavailableError, markDatabaseAvailable, markDatabaseUnavailable } from './sql/database-availability';
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates] });
 let owner: User | undefined;
@@ -21,7 +22,10 @@ let isHandlingUncaughtException = false;
 
 const safe = <Args extends unknown[]>(handler: (...args: Args) => Promise<void> | void) =>
     (...args: Args): void => {
-        Promise.resolve(handler(...args)).catch(console.error);
+        Promise.resolve(handler(...args)).catch((error: unknown) => {
+            console.error(error);
+            if (isDatabaseUnavailableError(error)) markDatabaseUnavailable();
+        });
     };
 
 async function onReady() {
@@ -54,31 +58,49 @@ async function onReady() {
     getEmotes(client);
     console.log('Done getting emotes.\n');
 
-    // Init db
-    console.log('Initializing Oracle DB.');
-    await initOracleDB();
-    console.log('Done initializing Oracle DB.\n');
+    if (process.env.DATABASE_ENABLED !== 'false') {
+        console.log('Initializing Oracle DB.');
+        try {
+            await initOracleDB();
+            markDatabaseAvailable();
+            console.log('Done initializing Oracle DB.\n');
+        } catch (error) {
+            markDatabaseUnavailable();
+            console.error('Oracle DB unavailable; starting in degraded mode.', error);
+        }
+    } else {
+        markDatabaseUnavailable();
+        console.warn('Oracle DB disabled; starting in degraded mode.');
+    }
 
     // Cronjobs
     console.log('Creating Cronjobs.');
-    await createCronJobs(client);
+    await createCronJobs(client, isDatabaseAvailable());
     console.log('Done creating Cronjobs.\n');
 
-    console.log('Loading reminders.');
-    await loadReminders(client);
-    console.log('Done loading reminders.\n');
+    if (isDatabaseAvailable()) {
+        try {
+            console.log('Loading reminders.');
+            await loadReminders(client);
+            console.log('Done loading reminders.\n');
 
-    console.log('Loading stolen goods.');
-    await loadStolenGoods();
-    console.log('Done loading stolen goods.\n');
+            console.log('Loading stolen goods.');
+            await loadStolenGoods();
+            console.log('Done loading stolen goods.\n');
 
-    console.log('Loading daily progress.');
-    await loadDailyProgress();
-    console.log('Done loading daily progress.\n');
+            console.log('Loading daily progress.');
+            await loadDailyProgress();
+            console.log('Done loading daily progress.\n');
 
-    console.log('Loading upgrades.');
-    await loadUpgrades();
-    console.log('Done loading upgrades.\n');
+            console.log('Loading upgrades.');
+            await loadUpgrades();
+            console.log('Done loading upgrades.\n');
+        } catch (error) {
+            if (!isDatabaseUnavailableError(error)) throw error;
+            markDatabaseUnavailable();
+            console.error('Oracle DB became unavailable during startup; continuing in degraded mode.', error);
+        }
+    }
 
     // Init users in voice channels
     console.log('Initializing users in voice.');

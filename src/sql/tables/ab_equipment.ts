@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableABEquipment = {
@@ -41,7 +42,7 @@ VALUES (:userId, :name)
 
 async function insertABEquipment(userId: string, name: string): Promise<void> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(insertQuery, {userId, name});
         await connection.close();
     }
@@ -58,7 +59,7 @@ AND char_name = :name
 
 async function deleteABEquipment(userId: string, name: string): Promise<void> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(deleteQuery, {userId, name});
         await connection.close();
     }
@@ -135,7 +136,7 @@ const updateQuery: {[key in EquipSlot]: string} = {
 
 async function updateABEquipment(userId: string, name: string, equipSlot: EquipSlot, id: number | null) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(updateQuery[equipSlot], {userId, name, id});
         await connection.close();
     }
@@ -166,7 +167,7 @@ type CharEquipment = {
 }
 async function getABEquipment(userId: string, name: string): Promise<CharEquipment|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<CharEquipment> = await connection.execute(getEquipmentQuery, {userId, name}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -210,7 +211,7 @@ type CharEquipmentItemId = {
 }
 async function getABEquipmentItemIds(userId: string, name: string): Promise<CharEquipmentItemId|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<CharEquipmentItemId> = await connection.execute(getEquipmentItemIdsQuery, {userId, name}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {

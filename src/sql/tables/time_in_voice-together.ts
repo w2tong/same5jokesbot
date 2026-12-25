@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableUserIdPairs = {
@@ -41,7 +42,7 @@ interface TimeInVoice {
 }
 async function getTimeInVoiceTogether(userId: string): Promise<TimeInVoice[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<TimeInVoice> = await connection.execute(getQuery, {userId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {
@@ -64,7 +65,7 @@ WHERE NOT EXISTS (SELECT NULL FROM user_id_pairs WHERE :userId = user_id AND :pa
 async function insertUserPairs(arr: PairInsert[]) {
     if (arr.length === 0) return;
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         for (const {userId1, userId2} of arr) {
             const pairId = userId1 < userId2 ? userId1+userId2 : userId2+userId1;
             await connection.execute(insertPairsQuery, {userId: userId1, pairId});
@@ -92,7 +93,7 @@ type TimeInVoiceTogetherUpdate = {userId1: string, userId2: string, guildId: str
 async function updateTimeInVoiceTogether(arr: TimeInVoiceTogetherUpdate[]) {
     if (arr.length === 0) return;
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         for (const {userId1, userId2, guildId, startDate, time} of arr) {
             const pairId = userId1 < userId2 ? userId1+userId2 : userId2+userId1;
             await connection.execute(updateTimeQuery, {pairId, guildId, startDate, time});

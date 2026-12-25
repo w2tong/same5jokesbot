@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 import { Classes, ClassName } from '../../autoBattler/Classes/classes';
 import { levelExp } from '../../autoBattler/experience';
@@ -36,7 +37,7 @@ VALUES (:userId, :name, :className)
 
 async function insertABChar(userId: string, name: string, className: ClassName): Promise<boolean> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(insertQuery, {userId, name, className});
         await connection.close();
         return true;
@@ -55,7 +56,7 @@ AND char_name = :name
 
 async function deleteABChar(userId: string, name: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const res = await connection.execute(deleteQuery, {userId, name});
         await connection.close();
         return res;
@@ -73,7 +74,7 @@ AND char_name = :name
 `;
 async function getABPlayerChar(userId: string, name: string): Promise<ABCharacter|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<ABCharacter> = await connection.execute(getPlayerCharQuery, {userId, name}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -101,7 +102,7 @@ type ABCharacter = {
 }
 async function getABPlayerChars(userId: string): Promise<ABCharacter[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<ABCharacter> = await connection.execute(getPlayerCharsQuery, {userId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -121,7 +122,7 @@ WHERE user_id = :userId
 `;
 async function selectABChar(userId: string, name: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(selectCharQuery, {userId, name});
         await connection.close();
     }
@@ -138,7 +139,7 @@ AND selected = 1
 `;
 async function getABSelectedChar(userId: string): Promise<ABCharacter|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<ABCharacter> = await connection.execute(getSelectedCharQuery, {userId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -158,7 +159,7 @@ WHERE user_id = :userId and char_name = :name
 `;
 async function updateABCharExp(userId: string, char: ABCharacter, amount: number): Promise<{level: number, exp: number}|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         if (!char) return null;
         if (!levelExp[char.CHAR_LEVEL]) return null;
         let experience = Math.max(char.EXPERIENCE + amount, 0);

@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableCronMessage = {
@@ -28,7 +29,7 @@ VALUES( :id, :creatorId, :guildId, :channelId, :message, :cronRule, :mentionable
 
 async function insertCronMessage(id: string, guildId: string|null, creatorId: string, channelId: string, message: string, cronRule: string, mentionable?: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         if (mentionable) {
             await connection.execute(insertWithMentionQuery, {id, guildId, creatorId, channelId, message, cronRule, mentionable});
         }
@@ -58,7 +59,7 @@ interface CronMessage {
 }
 async function getCronMessages(): Promise<CronMessage[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<CronMessage> = await connection.execute(getQuery, {}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {
@@ -77,7 +78,7 @@ WHERE id = :id
 `;
 async function deleteCronMessage(id: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(deleteQuery, {id});
         await connection.close();
     }

@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from './database-availability';
 
 const deductCoinsQuery = `
 UPDATE daily_coins
@@ -34,7 +35,7 @@ async function purchaseUpgrade(
     upgradeId: string,
     price: number,
 ): Promise<UpgradePurchaseResult> {
-    const connection = await oracledb.getConnection();
+    const connection = await getDatabaseConnection();
 
     try {
         const debit = await connection.execute(

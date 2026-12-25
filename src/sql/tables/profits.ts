@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 enum ProfitType {
@@ -51,7 +52,7 @@ AND type = :type
 `;
 async function getUserTypeProfits(userId: string, type: ProfitType): Promise<Profits|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<Profits> = await connection.execute(getUserTypedQuery, {userId, type}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -78,7 +79,7 @@ ORDER BY profits DESC
 `;
 async function getUserAllProfits(userId: string): Promise<AllProfits[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<AllProfits> = await connection.execute(getUserAllQuery, {userId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -103,7 +104,7 @@ FROM profits
 
 async function getTotalProfits(type?: ProfitType): Promise<Profits|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         let result: oracledb.Result<Profits>;
         if (type) {
             result = await connection.execute(getTotalTypedQuery, {type}, selectExecuteOptions);
@@ -144,7 +145,7 @@ interface ProfitsUser {
 
 async function getTopProfits(type?: ProfitType): Promise<ProfitsUser[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         let result: oracledb.Result<ProfitsUser>;
         if (type) {
             result = await connection.execute(getTopTypedQuery, {type}, selectExecuteOptions);
@@ -181,7 +182,7 @@ interface ProfitsUpdate {
 }
 async function updateProfits(arr: ProfitsUpdate[]) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         for (const {userId, type, profit} of arr) {
             if (profit > 0) {
                 await connection.execute(updateQuery, {userId, type, winnings: profit, losses: 0});

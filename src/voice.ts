@@ -7,6 +7,7 @@ import { fetchChannel, fetchGuildMember } from './util/discordUtil';
 //@ts-ignore
 import Transcriber from 'discord-speech-to-text';
 import { updateAudioCount } from './sql/tables/audio-count';
+import { isDatabaseAvailable } from './sql/database-availability';
 import { RewardCooldown } from './cooldown';
 import { timeInMS } from './util/util';
 import audioFileMap from './util/audioFileMap';
@@ -114,7 +115,9 @@ function playAudioFile(audioFile: string, userId: string, guildId: string) {
     const player = guildConnections[guildId].player;
     if (!player) return;
     const resource = createAudioResource(join(__dirname, `../audio/${audioFile}.mp3`));
-    void updateAudioCount(userId, audioFile);
+    if (isDatabaseAvailable()) {
+        void updateAudioCount(userId, audioFile).catch((error: unknown) => console.error(error));
+    }
     player.play(resource);
 }
 

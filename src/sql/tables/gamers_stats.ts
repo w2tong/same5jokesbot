@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableGamersStats = {
@@ -31,7 +32,7 @@ AND month_year = TO_DATE(:monthYear, 'yyyy/mm')
 async function getGamersStatsMonthYear(userId: string, month: string, year: string): Promise<GamersCounter|null> {
     try {
         const monthYear = `${year}/${month}`;
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<GamersCounter> = await connection.execute(monthYearQuery, {userId, monthYear}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {
@@ -53,7 +54,7 @@ AND EXTRACT(YEAR FROM month_year) = :year
 
 async function getGamersStatsYear(userId: string, year: string): Promise<GamersCounter|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<GamersCounter> = await connection.execute(yearQuery, {userId, year}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {
@@ -75,7 +76,7 @@ WHERE month_year = TO_DATE(:monthYear, 'yyyy/mm')
 async function getTotalGamersStatsMonthYear(month: string, year: string): Promise<GamersCounter|null> {
     try {
         const monthYear = `${year}/${month}`;
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<GamersCounter> = await connection.execute(totalMonthYearQuery, {monthYear}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {
@@ -96,7 +97,7 @@ WHERE EXTRACT(YEAR FROM month_year) = :year
 
 async function getTotalGamersStatsYear(year: string): Promise<GamersCounter|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<GamersCounter> = await connection.execute(totalYearQuery, {year}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {
@@ -125,7 +126,7 @@ ORDER BY disperse_pc DESC
 async function getTopDisperseRateMonthYear(month: string, year: string): Promise<TopDisperseRate[]> {
     try {
         const monthYear = `${year}/${month}`;
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<TopDisperseRate> = await connection.execute(getTopDisperseRateMonthYearQuery, {monthYear}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {
@@ -148,7 +149,7 @@ ORDER BY disperse_pc DESC
 
 async function getTopDisperseRateYear(year: string): Promise<TopDisperseRate[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<TopDisperseRate> = await connection.execute(getTopDisperseRateYearQuery, {year}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {
