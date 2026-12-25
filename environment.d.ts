@@ -15,6 +15,7 @@ declare namespace NodeJS {
         UV_THREADPOOL_SIZE: number;
         ORACLEDB_POOL_MIN: string;
         ORACLEDB_POOL_MAX: string;
+        DATABASE_ENABLED: string;
 
         MAIN_CHANNEL_ID: string;
         VOICE_LOG_CHANNEL_ID: string;

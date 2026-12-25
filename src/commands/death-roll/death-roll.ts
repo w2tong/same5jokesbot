@@ -22,77 +22,88 @@ async function execute(interaction: ChatInputCommandInteraction) {
         return;
     }
 
-    const userPoints = await getUserCringePoints(user.id) ?? 0;
-    if (opponent.id === process.env.CLIENT_ID) {
+    const isHouseBot = opponent.bot && opponent.id === interaction.client.user?.id;
+    if (opponent.bot && !isHouseBot) {
+        await interaction.editReply('You cannot challenge bots to a death roll.');
+        return;
+    }
+
+    if (isHouseBot) {
         if (wager > houseMaxWager) {
             await interaction.editReply(`Bot max wager is ${houseMaxWager.toLocaleString()}`);
             return;
         }
 
         const deathRoll = new DeathRoll(user, opponent, wager, startingRoll, interaction.client, interaction.channelId);
-
         while (!deathRoll.isEnded()) {
             await deathRoll.roll(deathRoll.turnUser.id);
         }
         await interaction.editReply({ embeds: [deathRoll.createEmbed()], components: [] });
-    } else {
-        const opponentPoints = await getUserCringePoints(opponent.id) ?? 0;
-        if (userPoints < wager || opponentPoints < wager) {
-            await interaction.editReply('You and/or your opponent do not have enough points.');
-            return;
-        }
-
-        const deathRoll = new DeathRoll(user, opponent, wager, startingRoll, interaction.client, interaction.channelId);
-
-        const buttonsRow = new ActionRowBuilder<ButtonBuilder>();
-        buttonsRow.addComponents(
-            new ButtonBuilder()
-                .setCustomId('roll')
-                .setLabel('Roll')
-                .setStyle(ButtonStyle.Success)
-        );
-
-        if (reply.channel && reply.channel.isTextBased() && 'send' in reply.channel) {
-            await reply.channel.send(`${userMention(user.id)} challenged ${userMention(opponent.id)} to a death roll.`).catch(console.error);
-        }
-        await interaction.editReply({ embeds: [deathRoll.createEmbed()], components: !deathRoll.isEnded() && !deathRoll.isExpired() ? [buttonsRow] : [] });
-
-        const rollButtonFilter = async (i: ButtonInteraction) => {
-            if (user.id !== i.user.id && opponent.id !== i.user.id) {
-                await i.reply({
-                    content: 'You are not in this death roll.',
-                    flags: MessageFlags.Ephemeral
-                });
-                return false;
-            }
-            return true;
-        };
-
-        const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: DeathRoll.idleTimeout, filter: rollButtonFilter });
-        const handleRollButton = async (buttonInteraction: ButtonInteraction) => {
-            const { correctUser, ended } = await deathRoll.roll(buttonInteraction.user.id);
-            if (ended) buttonCollector.stop();
-            else {
-                if (correctUser) {
-                    buttonCollector.resetTimer();
-                    await buttonInteraction.update({ embeds: [deathRoll.createEmbed()] });
-                }
-                else {
-                    await buttonInteraction.reply({ content: 'It is not your turn.', flags: MessageFlags.Ephemeral });
-                }
-            }
-        };
-        buttonCollector.on('collect', buttonInteraction => {
-            void handleRollButton(buttonInteraction);
-        });
-
-        buttonCollector.on('end', () => {
-            if (!deathRoll.isEnded()) {
-                deathRoll.expire();
-            }
-            void reply.edit({ embeds: [deathRoll.createEmbed()], components: [] });
-        });
+        return;
     }
+
+    const userPoints = await getUserCringePoints(user.id) ?? 0;
+    const opponentPoints = await getUserCringePoints(opponent.id) ?? 0;
+    if (userPoints < wager || opponentPoints < wager) {
+        await interaction.editReply('You and/or your opponent do not have enough points.');
+        return;
+    }
+
+    const deathRoll = new DeathRoll(user, opponent, wager, startingRoll, interaction.client, interaction.channelId);
+
+    const buttonsRow = new ActionRowBuilder<ButtonBuilder>();
+    buttonsRow.addComponents(
+        new ButtonBuilder()
+            .setCustomId('roll')
+            .setLabel('Roll')
+            .setStyle(ButtonStyle.Success)
+    );
+
+    if (reply.channel && reply.channel.isTextBased() && 'send' in reply.channel) {
+        await reply.channel.send(`${userMention(user.id)} challenged ${userMention(opponent.id)} to a death roll.`).catch(console.error);
+    }
+    await interaction.editReply({ embeds: [deathRoll.createEmbed()], components: !deathRoll.isEnded() && !deathRoll.isExpired() ? [buttonsRow] : [] });
+
+    const rollButtonFilter = async (i: ButtonInteraction) => {
+        if (user.id !== i.user.id && opponent.id !== i.user.id) {
+            await i.reply({
+                content: 'You are not in this death roll.',
+                flags: MessageFlags.Ephemeral
+            });
+            return false;
+        }
+        return true;
+    };
+
+    const buttonCollector = reply.createMessageComponentCollector({ componentType: ComponentType.Button, time: DeathRoll.idleTimeout, filter: rollButtonFilter });
+    const handleRollButton = async (buttonInteraction: ButtonInteraction) => {
+        const { correctUser, ended } = await deathRoll.roll(buttonInteraction.user.id);
+        if (ended) buttonCollector.stop();
+        else {
+            if (correctUser) {
+                buttonCollector.resetTimer();
+                await buttonInteraction.update({ embeds: [deathRoll.createEmbed()] });
+            }
+            else {
+                await buttonInteraction.reply({ content: 'It is not your turn.', flags: MessageFlags.Ephemeral });
+            }
+        }
+    };
+    buttonCollector.on('collect', buttonInteraction => {
+        void handleRollButton(buttonInteraction).catch((error: unknown) => {
+            console.error('Failed to process death roll button:', error);
+            buttonCollector.stop();
+        });
+    });
+
+    buttonCollector.on('end', () => {
+        if (!deathRoll.isEnded()) {
+            deathRoll.expire();
+        }
+        void reply.edit({ embeds: [deathRoll.createEmbed()], components: [] }).catch((error: unknown) => {
+            console.error('Failed to finalize death roll:', error);
+        });
+    });
 }
 
 const name = 'death-roll';

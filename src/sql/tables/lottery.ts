@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableLottery = {
@@ -21,7 +22,7 @@ VALUES (SYS_GUID(), TO_TIMESTAMP(:startDate, 'YYYY-MM-DD HH24:MI:SS'), TO_TIMEST
 
 async function insertLottery(startDate: string, endDate: string, numbers: string, jackpot: number) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(insertQuery, {startDate, endDate, numbers, jackpot});
         await connection.close();
     }
@@ -47,7 +48,7 @@ FETCH FIRST 1 ROWS ONLY
 
 async function getCurrentLottery(): Promise<Lottery|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<Lottery> = await connection.execute(getCurrentQuery, {}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -68,7 +69,7 @@ WHERE SYSDATE BETWEEN start_date AND end_date
 
 async function getActiveLottery(): Promise<Lottery|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<Lottery> = await connection.execute(getActiveQuery, {}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -89,7 +90,7 @@ WHERE id = :lotteryId
 
 async function updateJackpot(lotteryId: string, amount: number) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(updateJackpotQuery, {lotteryId, amount});
         await connection.close();
     }

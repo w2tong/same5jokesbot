@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableABInventory = {
@@ -19,7 +20,7 @@ VALUES (:userId, :itemId)
 
 async function insertABInventoryItem(userId: string, itemId: string): Promise<boolean> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(insertQuery, {userId, itemId});
         await connection.close();
         return true;
@@ -37,7 +38,7 @@ AND id = :id
 
 async function deleteABInventoryItem(userId: string, id: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const res = await connection.execute(deleteQuery, {userId, id});
         await connection.close();
         return res;
@@ -69,7 +70,7 @@ type InventoryItem = {
 
 async function getABInventory(userId: string): Promise<InventoryItem[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<InventoryItem> = await connection.execute(getQuery, {userId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -100,7 +101,7 @@ AND id NOT IN (SELECT potion FROM ab_equipment WHERE user_id = :userId AND char_
 
 async function getABCharInventory(userId: string, name: string): Promise<InventoryItem[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<InventoryItem> = await connection.execute(getCharQuery, {userId, name}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {

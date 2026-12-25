@@ -5,6 +5,7 @@ import { disconnectVoice, isInGuildVoice, joinVoicePlayAudio } from '../voice';
 import * as dotenv from 'dotenv';
 import audio from '../util/audioFileMap';
 import { getUserIntro } from '../sql/tables/user_intro';
+import { isDatabaseAvailable, isDatabaseUnavailableError, markDatabaseUnavailable } from '../sql/database-availability';
 dotenv.config();
 
 export default async (oldState: VoiceState, newState: VoiceState) => {
@@ -53,16 +54,21 @@ export default async (oldState: VoiceState, newState: VoiceState) => {
         }
 
         // Play user intro
-        else {
-            const intro = await getUserIntro(userId);
-            if (intro) joinVoicePlayAudio(newState, intro);
+        else if (isDatabaseAvailable()) {
+            try {
+                const intro = await getUserIntro(userId);
+                if (intro) joinVoicePlayAudio(newState, intro);
+            } catch (error) {
+                if (isDatabaseUnavailableError(error)) markDatabaseUnavailable();
+                console.error(error);
+            }
         }
     }
     // User changes channels (not AFK channel)
     else if (oldState.guild.id === newState.guild.id && oldState.channelId && newState.channelId && oldState.channelId !== newState.channelId && oldState.channelId !== newState.guild.afkChannelId) {
         const userId = oldState.member?.id;
         if (userId && newState.channel && newState.channel.type === ChannelType.GuildVoice ) {
-            void timeInVoice.userChangeChannel(userId, newState.channelId);
+            void timeInVoice.userChangeChannel(userId, newState.channelId).catch(console.error);
         }
     }
 

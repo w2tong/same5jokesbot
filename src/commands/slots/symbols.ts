@@ -1,5 +1,5 @@
 import { GuildEmoji } from 'discord.js';
-import { Emotes } from '../../util/emotes';
+import { Emotes, EmoteName } from '../../util/emotes';
 
 const slotsSymbols: {[key: string]: SlotsSymbol} = {
     OMEGALAUGHING:  {pc: 0.110, mult: 2, emote: Emotes.OMEGALAUGHING, backupEmote: ''},
@@ -20,7 +20,7 @@ function repeatSymbolArray (symbol: SlotsSymbol, repeat: number) {
     return Array<SlotsSymbol>(repeat).fill(symbol);
 }
 
-type SlotsSymbol = {pc: number, mult: number, emote: string, backupEmote: string};
+type SlotsSymbol = {pc: number, mult: number, emote: EmoteName, backupEmote: string};
 const symbols = [
     ...repeatSymbolArray(slotsSymbols.OMEGALAUGHING, 12),
     ...repeatSymbolArray(slotsSymbols.NOOO, 11),

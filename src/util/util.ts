@@ -37,8 +37,9 @@ function capitalize(str: string) {
 }
 
 function roundToDecimalPlaces(num: number, places: number): number {
-    const mult = 10 ** places;
-    return Math.round(num * mult) / mult;
+    const [coefficient, exponent = '0'] = num.toString().split('e');
+    const shifted = Math.round(Number(`${coefficient}e${Number(exponent) + places}`));
+    return Number(`${shifted}e${-places}`);
 }
 
 export { timeInMS, getRandomRange, getMomentTorontoCurrentTime, dateToDbString, msToString, capitalize, roundToDecimalPlaces };

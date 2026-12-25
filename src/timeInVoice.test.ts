@@ -1,6 +1,7 @@
 import timeInVoice from './timeInVoice';
 import * as sqlTimeInVoice from './sql/tables/time_in_voice';
 import * as sqlTimeInVoiceTogether from './sql/tables/time_in_voice-together';
+import { markDatabaseAvailable } from './sql/database-availability';
 // import MockDiscord from './tests/mockDiscord';
 // const mockDiscord = new MockDiscord();
 import { mockVoidPromise } from './tests/testUtil';
@@ -8,6 +9,7 @@ import { mockVoidPromise } from './tests/testUtil';
 const mockDate1 = new Date('2023-01-01');
 const mockDate2 = new Date('2023-01-02');
 jest.useFakeTimers().setSystemTime(mockDate1);
+markDatabaseAvailable();
 
 jest.spyOn(sqlTimeInVoice, 'updateTimeInVoice').mockImplementation(mockVoidPromise);
 const insertUserPairsMock = jest.spyOn(sqlTimeInVoiceTogether, 'insertUserPairs').mockImplementation(mockVoidPromise);

@@ -3,6 +3,7 @@ import schedule from 'node-schedule';
 import { getReminders, insertReminder, deleteReminder } from '../../sql/tables/reminders';
 import { fetchChannel } from '../../util/discordUtil';
 import { dateToDbString } from '../../util/util';
+import { isDatabaseAvailable } from '../../sql/database-availability';
 
 function scheduleReminder(channel: TextChannel, date: Date, message: string, id?: string) {
     let job: schedule.Job;
@@ -18,7 +19,9 @@ function scheduleReminder(channel: TextChannel, date: Date, message: string, id?
     }
 
     job.on('success', () => {
-        void deleteReminder(job.name);
+        if (isDatabaseAvailable()) {
+            void deleteReminder(job.name).catch((error: unknown) => console.error(error));
+        }
     });
 
     return job.name;
@@ -32,7 +35,7 @@ async function loadReminders(client: Client) {
             const date = new Date(`${reminder.TIME} UTC`);
 
             if (date < new Date() || !channel) {
-                void deleteReminder(reminder.ID);
+                void deleteReminder(reminder.ID).catch((error: unknown) => console.error(error));
             }
             else if (channel.type === ChannelType.GuildText) {
                 scheduleReminder(channel, date, reminder.MESSAGE, reminder.ID);

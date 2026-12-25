@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableDisperseStreakHighscore = {
@@ -29,7 +30,7 @@ interface DisperseStreakHighscore {
 }
 async function getDisperseStreakHighscore(guildId: string): Promise<DisperseStreakHighscore|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<DisperseStreakHighscore> = await connection.execute(getQuery, {guildId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {
@@ -42,24 +43,4 @@ async function getDisperseStreakHighscore(guildId: string): Promise<DisperseStre
     }
 }
 
-const insertQuery = `
-INSERT INTO disperse_streak_highscore ( guild_id, streak_date, user_ids, streak )
-SELECT :guildId, TO_DATE(:streakDate, 'YYYY/MM/DD HH24:MI:SS'), :userIds, :streak FROM dual
-WHERE :streak >= (SELECT MAX(streak) FROM disperse_streak_highscore WHERE :guildId = guild_id)
-OR NOT EXISTS (SELECT * FROM  disperse_streak_highscore WHERE :guildId = guild_id)
-`;
-
-async function insertDisperseStreakHighScore(guildId: string, streakDate: string, userIds: string, streak: number): Promise<boolean> {
-    try {
-        const connection = await oracledb.getConnection();
-        const result = await connection.execute(insertQuery, {guildId, streakDate, userIds, streak});
-        await connection.close();
-        if (result.rowsAffected && result.rowsAffected > 0) return true;
-        return false;
-    }
-    catch (err) {
-        throw new Error(`insertDisperseStreakHighScore: ${err}`);
-    }
-}
-
-export { createTableDisperseStreakHighscore, getDisperseStreakHighscore, insertDisperseStreakHighScore };
+export { createTableDisperseStreakHighscore, getDisperseStreakHighscore };

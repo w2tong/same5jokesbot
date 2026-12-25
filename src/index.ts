@@ -14,13 +14,18 @@ import { loadDailyProgress } from './daily/dailyManager';
 import { loadUpgrades } from './upgrades/upgradeManager';
 import { exitCode } from 'process';
 import registerCommands from './registerCommands';
+import { isDatabaseAvailable, isDatabaseUnavailableError, markDatabaseAvailable, markDatabaseUnavailable } from './sql/database-availability';
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates] });
-let owner: User;
+let owner: User | undefined;
+let isHandlingUncaughtException = false;
 
 const safe = <Args extends unknown[]>(handler: (...args: Args) => Promise<void> | void) =>
     (...args: Args): void => {
-        Promise.resolve(handler(...args)).catch(console.error);
+        Promise.resolve(handler(...args)).catch((error: unknown) => {
+            console.error(error);
+            if (isDatabaseUnavailableError(error)) markDatabaseUnavailable();
+        });
     };
 
 async function onReady() {
@@ -53,31 +58,50 @@ async function onReady() {
     getEmotes(client);
     console.log('Done getting emotes.\n');
 
-    // Init db
-    console.log('Initializing Oracle DB.');
-    await initOracleDB();
-    console.log('Done initializing Oracle DB.\n');
+    if (process.env.DATABASE_ENABLED !== 'false') {
+        console.log('Initializing Oracle DB.');
+        try {
+            await initOracleDB();
+            markDatabaseAvailable();
+            console.log('Done initializing Oracle DB.\n');
+        } catch (error) {
+            if (!isDatabaseUnavailableError(error)) throw error;
+            markDatabaseUnavailable();
+            console.error('Oracle DB unavailable; starting in degraded mode.', error);
+        }
+    } else {
+        markDatabaseUnavailable();
+        console.warn('Oracle DB disabled; starting in degraded mode.');
+    }
 
     // Cronjobs
     console.log('Creating Cronjobs.');
-    await createCronJobs(client);
+    await createCronJobs(client, isDatabaseAvailable());
     console.log('Done creating Cronjobs.\n');
 
-    console.log('Loading reminders.');
-    await loadReminders(client);
-    console.log('Done loading reminders.\n');
+    if (isDatabaseAvailable()) {
+        try {
+            console.log('Loading reminders.');
+            await loadReminders(client);
+            console.log('Done loading reminders.\n');
 
-    console.log('Loading stolen goods.');
-    await loadStolenGoods();
-    console.log('Done loading stolen goods.\n');
+            console.log('Loading stolen goods.');
+            await loadStolenGoods();
+            console.log('Done loading stolen goods.\n');
 
-    console.log('Loading daily progress.');
-    await loadDailyProgress();
-    console.log('Done loading daily progress.\n');
+            console.log('Loading daily progress.');
+            await loadDailyProgress();
+            console.log('Done loading daily progress.\n');
 
-    console.log('Loading upgrades.');
-    await loadUpgrades();
-    console.log('Done loading upgrades.\n');
+            console.log('Loading upgrades.');
+            await loadUpgrades();
+            console.log('Done loading upgrades.\n');
+        } catch (error) {
+            if (!isDatabaseUnavailableError(error)) throw error;
+            markDatabaseUnavailable();
+            console.error('Oracle DB became unavailable during startup; continuing in degraded mode.', error);
+        }
+    }
 
     // Init users in voice channels
     console.log('Initializing users in voice.');
@@ -100,7 +124,7 @@ async function onReady() {
     //     }
     // }
 
-    owner.send('Same5JokesBot online.').catch(console.error);
+    owner?.send('Same5JokesBot online.').catch(console.error);
 }
 
 // On messages
@@ -131,16 +155,47 @@ process.on('exit', () => {
 
 process.on('uncaughtException', (err) => {
     console.error(err);
-    owner.send(`${err.name}\n${err.message}`)
-        .catch(console.error)
-        .finally(() => {
+    if (isHandlingUncaughtException) {
+        process.exit(1);
+        return;
+    }
+    isHandlingUncaughtException = true;
+
+    const shutdownTimeout = setTimeout(() => {
+        console.error('Shutdown timed out.');
+        process.exit(1);
+    }, 10_000);
+
+    const currentOwner = owner;
+    const notifyOwner = currentOwner
+        ? Promise.resolve()
+            .then(() => currentOwner.send(`${err.name}\n${err.message}`))
+            .catch((sendError: unknown) => console.error('Failed to notify owner:', sendError))
+        : Promise.resolve();
+    let notificationTimeout: ReturnType<typeof setTimeout> | undefined;
+    const notificationTimedOut = new Promise<void>((resolve) => {
+        notificationTimeout = setTimeout(() => {
+            console.error('Timed out notifying owner.');
+            resolve();
+        }, 5_000);
+    });
+
+    if (!currentOwner) {
+        console.error('Owner is unavailable; skipping error notification.');
+    }
+
+    void Promise.race([notifyOwner, notificationTimedOut])
+        .then(() => {
+            if (notificationTimeout) clearTimeout(notificationTimeout);
             console.log('Destroying Discord client.');
-            client.destroy()
-                .then(() => console.log('Discord client destroyed.'))
-                .catch(err => console.error(err))
-                .finally(() =>
-                    process.exit(1)
-                );
+            return client.destroy();
+        })
+        .then(() => console.log('Discord client destroyed.'))
+        .catch((destroyError: unknown) => console.error('Failed to destroy Discord client:', destroyError))
+        .finally(() => {
+            if (notificationTimeout) clearTimeout(notificationTimeout);
+            clearTimeout(shutdownTimeout);
+            process.exit(1);
         });
 });
 

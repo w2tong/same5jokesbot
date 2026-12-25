@@ -1,18 +1,10 @@
-type DailyId =  'bjGame' | 'bjWager' | 'bjWin' | 'bjProfit' |
-                'deathRollGame' | 'deathRollWager' | 'deathRollWin' | 'deathRollProfit' |
-                'gGame' | 'gWager' | 'gWin' | 'gProfit' |
-                'lotteryBuy' |
-                'slotsGame' | 'slotsWager' | 'slotsWin' | 'slotsProfit' |
-                'stealAttempt'
-                ;
-
-type Daily = {
+type Daily = Readonly<{
     description: string;
     maxProgress: number;
     reward: number;
-}
+}>;
 
-const dailies: {[key in DailyId]: Daily} = {
+const dailies = {
     // Blackjack Dailies
     bjGame: {
         description: `Play ${3} Blackjack games.`,
@@ -34,6 +26,7 @@ const dailies: {[key in DailyId]: Daily} = {
         maxProgress: 10_000,
         reward: 10_000
     },
+
     // Death Roll Dailies
     deathRollGame: {
         description: `Play ${1} Death Roll.`,
@@ -55,6 +48,7 @@ const dailies: {[key in DailyId]: Daily} = {
         maxProgress: 10_000,
         reward: 10_000
     },
+
     // Gamble Dailies
     gGame: {
         description: `Gamble ${5} times.`,
@@ -76,12 +70,14 @@ const dailies: {[key in DailyId]: Daily} = {
         maxProgress: 10_000,
         reward: 10_000
     },
+
     // Lottery Dailies
     lotteryBuy: {
         description: `Buy ${1} lottery ticket.`,
         maxProgress: 1,
         reward: 10_000
     },
+
     // Slots Dailies
     slotsGame: {
         description: `Play Slots ${5} times.`,
@@ -103,13 +99,16 @@ const dailies: {[key in DailyId]: Daily} = {
         maxProgress: 10_000,
         reward: 10_000
     },
+
     // Steal Dailies
     stealAttempt: {
         description: `Attempt to Steal from a user ${1} time.`,
         maxProgress: 1,
         reward: 10_000
     },
-} as const;
+} satisfies Record<string, Daily>;
+
+type DailyId = keyof typeof dailies;
 
 export default dailies;
 export { DailyId, Daily };

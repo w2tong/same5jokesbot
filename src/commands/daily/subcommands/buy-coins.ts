@@ -1,6 +1,8 @@
 import { ChatInputCommandInteraction, EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder, bold } from 'discord.js';
-import { getUserCringePoints, updateCringePoints } from '../../../sql/tables/cringe_points';
-import { getDailyCoins, updateDailyCoins } from '../../../sql/tables/daily_coins';
+import { getUserCringePoints } from '../../../sql/tables/cringe_points';
+import { getDailyCoins } from '../../../sql/tables/daily_coins';
+import { buyDailyCoins } from '../../../sql/daily-coin-purchase';
+import { logError } from '../../../logger';
 const CoinCost = 1_000_000;
 
 async function execute(interaction: ChatInputCommandInteraction) {
@@ -19,8 +21,16 @@ async function execute(interaction: ChatInputCommandInteraction) {
     }
 
     await interaction.deferReply();
-    await updateCringePoints([{ userId: user.id, points: -cringePointsCost }]);
-    await updateDailyCoins(user.id, amount);
+    try {
+        await buyDailyCoins(user.id, amount, cringePointsCost);
+    } catch (err) {
+        logError(err);
+        const content = err instanceof Error && err.message.includes('Insufficient points')
+            ? `You do not have enough points (Balance: ${bold(userCringePoints.toLocaleString())}).`
+            : 'There was an error buying coins. Please try again later.';
+        await interaction.editReply({ content });
+        return;
+    }
 
     const embed = new EmbedBuilder()
         .setTitle(`${user.username} bought ${amount} coin(s)`)

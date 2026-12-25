@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const tableName = 'DAILY_PROGRESS';
@@ -26,7 +27,7 @@ const insertBindDefs = {
 
 async function insertDailyProgress(arr: Array<{userId: string, dailyId: string}>) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.executeMany(insertQuery, arr, {bindDefs: insertBindDefs});
         await connection.close();
     }
@@ -43,7 +44,7 @@ WHERE user_id = :userId AND daily_id = :dailyId
 
 async function updateDailyProgress(userId: string, dailyId: string, progress: number, completed: boolean) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(updateQuery, {userId, dailyId, progress, completed: completed ? 1 : 0});
         await connection.close();
     }
@@ -58,7 +59,7 @@ TRUNCATE TABLE ${tableName}
 
 async function truncateDailyProgress() {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(truncateQuery);
         await connection.close();
     }
@@ -80,7 +81,7 @@ SELECT * FROM ${tableName}
 
 async function getDailyProgress(): Promise<DailyProgress[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<DailyProgress> = await connection.execute(getQuery, {}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows) {

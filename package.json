@@ -26,7 +26,7 @@
   "scripts": {
     "start": "node dist/index.js",
     "dev": "nodemon src/index.ts",
-    "register-commands": "ts-node src/registerCommands.ts",
+    "remove-commands": "ts-node src/removeCommands.ts",
     "test": "jest",
     "sim": "ts-node src/simulateCasino.ts"
   },

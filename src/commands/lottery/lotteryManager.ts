@@ -1,14 +1,18 @@
 import schedule from 'node-schedule';
 import { dateToDbString, getRandomRange, timeInMS } from '../../util/util';
-import { Lottery, getActiveLottery, getCurrentLottery, insertLottery, updateJackpot } from '../../sql/tables/lottery';
-import { getUserCringePoints, houseUserTransfer } from '../../sql/tables/cringe_points';
-import { JackpotWinner, LotteryTicket, getJackpotWinners, getUnclaimedUsers, getUserLotteryTickets, insertLotteryTicket, claimLotteryTickets, getUnclaimedUserTicketsCount } from '../../sql/tables/lottery_ticket';
-import { ChannelType, Client, EmbedBuilder, User, bold, roleMention, time, userMention } from 'discord.js';
+import { Lottery, getActiveLottery, getCurrentLottery, insertLottery } from '../../sql/tables/lottery';
+import { getUserCringePoints } from '../../sql/tables/cringe_points';
+import { JackpotWinner, LotteryTicket, getJackpotWinners, getUnclaimedUsers, getUserLotteryTickets, claimLotteryTickets, getUnclaimedUserTicketsCount } from '../../sql/tables/lottery_ticket';
+import { ChannelType, Client, EmbedBuilder, TextChannel, User, bold, roleMention, time, userMention } from 'discord.js';
 import { emptyEmbedFieldInline, fetchChannel, fetchUser, header, MessageEmbedLimit } from '../../util/discordUtil';
-import { ProfitType, updateProfits } from '../../sql/tables/profits';
+import { ProfitType } from '../../sql/tables/profits';
+import { getHouseTransferPointUpdates, updatePointsAndProfits } from '../../sql/points-and-profits';
+import { buyLotteryTicket } from '../../sql/lottery-purchase';
+import { logError } from '../../logger';
 import EventEmitter from 'events';
 import TypedEmitter from 'typed-emitter';
 import { getAllLotteryAutoBuy } from '../../sql/tables/lottery_auto_buy';
+import { isDatabaseAvailable } from '../../sql/database-availability';
 
 type LotteryEvents = {
     buy: (user: User, tickets: number, client: Client, channelId: string) => Promise<void>
@@ -49,39 +53,55 @@ function generateNumbersArray() {
     return nums.sort((a,b) => a-b);
 }
 
+async function getCasinoTextChannel(client: Client): Promise<TextChannel | null> {
+    const channelId = process.env.CASINO_CHANNEL_ID;
+    if (!channelId) return null;
+
+    const channel = await fetchChannel(client, channelId);
+    return channel?.type === ChannelType.GuildText ? channel : null;
+}
+
+async function processUnclaimedLotteryTickets(
+    client: Client,
+    channel: TextChannel,
+    lottery: Lottery,
+    jackpotPerTicket: number,
+): Promise<void> {
+    const unclaimedUsers = await getUnclaimedUsers(lottery.ID);
+    if (unclaimedUsers.length === 0) return;
+
+    const embeds: EmbedBuilder[] = [];
+    const claimUpdates = [];
+    for (const [userId] of unclaimedUsers) {
+        const user = await fetchUser(client, userId);
+        if (!user) continue;
+
+        const tickets = await getUserLotteryTickets(user.id, lottery.ID);
+        if (!tickets) continue;
+
+        embeds.push((await claimTickets(user, lottery, tickets, jackpotPerTicket)).embed);
+        claimUpdates.push({ lotteryId: lottery.ID, userId: user.id });
+    }
+
+    await claimLotteryTickets(claimUpdates);
+    for (let index = 0; index < embeds.length; index += MessageEmbedLimit) {
+        await channel.send({ embeds: embeds.slice(index, index + MessageEmbedLimit) }).catch(console.error);
+    }
+}
+
 function scheduleNewLotteryCronJob(client: Client) {
     schedule.scheduleJob(startCronJobTime, async function() {
+        if (!isDatabaseAvailable()) return;
         const lottery = await getCurrentLottery();
-        if (!process.env.CASINO_CHANNEL_ID) return;
-        const channel = await fetchChannel(client, process.env.CASINO_CHANNEL_ID);
-        if (!channel || channel.type !== ChannelType.GuildText) return;
+        const channel = await getCasinoTextChannel(client);
+        if (!channel) return;
 
         // End current lottery
         let jackpotWinners = [];
         if (lottery) {
-            // Process unclaimed tickets
             jackpotWinners = await getJackpotWinners(lottery.ID);
             const jackpotPerTicket = calcJackpotPerTicket(jackpotWinners, lottery.JACKPOT);
-            const unclaimedUsers = await getUnclaimedUsers(lottery.ID);
-            if (unclaimedUsers.length > 0) {
-                const embedPromises = [];
-                const claimLotteryTicketsUpdates = [];
-                for (let i = 0; i < unclaimedUsers.length; i++) {
-                    const user = await fetchUser(client, unclaimedUsers[i][0]);
-                    if (!user) continue;
-                    const tickets = await getUserLotteryTickets(user.id, lottery.ID);
-                    if (!tickets) continue;
-                    embedPromises.push((await claimTickets(user, lottery, tickets, jackpotPerTicket)).embed);
-                    claimLotteryTicketsUpdates.push({lotteryId: lottery.ID, userId: user.id});
-                }
-                // Send embeds of unclaimed tickets
-                const embeds = (await Promise.all(embedPromises));
-                await claimLotteryTickets(claimLotteryTicketsUpdates);
-                for (let i = 0; i < embeds.length; i += MessageEmbedLimit) {
-                    await channel.send({embeds: embeds.slice(i, i+MessageEmbedLimit)}).catch(console.error);
-                }
-            }
-            // Send jackpot results
+            await processUnclaimedLotteryTickets(client, channel, lottery, jackpotPerTicket);
             await channel.send({embeds: [createLotteryResultsEmbed(lottery, jackpotWinners, jackpotPerTicket)]}).catch(console.error);
         }
 
@@ -102,10 +122,10 @@ function scheduleNewLotteryCronJob(client: Client) {
 
 function scheduleEndLotteryCronJob(client: Client) {
     schedule.scheduleJob(endCronJobTime, async function() {
+        if (!isDatabaseAvailable()) return;
         const lottery = await getCurrentLottery();
-        if (!process.env.CASINO_CHANNEL_ID) return;
-        const channel = await fetchChannel(client, process.env.CASINO_CHANNEL_ID);
-        if (!channel || channel.type !== ChannelType.GuildText) return;
+        const channel = await getCasinoTextChannel(client);
+        if (!channel) return;
 
         if (lottery) {
             const embed = new EmbedBuilder()
@@ -121,9 +141,9 @@ function scheduleEndLotteryCronJob(client: Client) {
 
 function scheduleLotteryAutoBuyCronJob(client: Client) {
     schedule.scheduleJob(autoBuyCronJobTime, async function() {
-        if (!process.env.CASINO_CHANNEL_ID) return;
-        const channel = await fetchChannel(client, process.env.CASINO_CHANNEL_ID);
-        if (!channel || channel.type !== ChannelType.GuildText) return;
+        if (!isDatabaseAvailable()) return;
+        const channel = await getCasinoTextChannel(client);
+        if (!channel) return;
 
         const users = await Promise.all((await getAllLotteryAutoBuy()).map(async userId => fetchUser(client, userId)));
         const msgs = (
@@ -155,10 +175,15 @@ async function buyTicket(user: User, numbers: number[], client: Client, channelI
         }
     }
 
-    await houseUserTransfer([{userId: user.id, points: -price}]);
-    await updateProfits([{userId: user.id, type: ProfitType.Lottery, profit: -price}]);
-    await updateJackpot(lottery.ID, price * 0.5);
-    await insertLotteryTicket(lottery.ID, user.id, numbers.join(','));
+    try {
+        await buyLotteryTicket(lottery.ID, user.id, numbers.join(','), price);
+    } catch (err) {
+        logError(err);
+        const message = err instanceof Error && err.message.includes('Insufficient points')
+            ? `You do not have enough points (${price}).`
+            : 'There was an error buying your lottery ticket. Please try again later.';
+        return { success: false, res: message };
+    }
 
     lotteryEmitter.emit('buy', user, 1, client, channelId);
 
@@ -213,8 +238,10 @@ async function claimTickets(user: User, lottery: Lottery, tickets: LotteryTicket
         ticketWinnings.push({numbers: tickets[i].NUMBERS, winnings, jackpotWinnings });
         totalWinnings += winnings + jackpotWinnings;
     }
-    if (totalWinnings > 0) await houseUserTransfer([{userId: user.id, points: totalWinnings}]);
-    await updateProfits([{userId: user.id, type: ProfitType.Lottery, profit: totalWinnings}]);
+    await updatePointsAndProfits(
+        totalWinnings > 0 ? getHouseTransferPointUpdates([{userId: user.id, points: totalWinnings}]) : [],
+        [{userId: user.id, type: ProfitType.Lottery, profit: totalWinnings}],
+    );
     return {embed: createUserTicketsEmbed(user, totalWinnings, ticketWinnings), winnings: totalWinnings};
 }
 

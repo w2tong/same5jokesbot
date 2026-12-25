@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 
 const createTableAudioCount = {
@@ -29,7 +30,7 @@ interface AudioCount {
 }
 async function getAudioCountUserTotal(userId: string): Promise<AudioCount[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<AudioCount> = await connection.execute(getUserTotalQuery, {userId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -52,7 +53,7 @@ FETCH FIRST 50 ROWS ONLY
 
 async function getAudioCountTotal(): Promise<AudioCount[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<AudioCount> = await connection.execute(getTotalQuery, {}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -78,7 +79,7 @@ MERGE INTO audio_count dest
 
 async function updateAudioCount(userId: string, audio: string) {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         await connection.execute(updateQuery, {userId, audio});
         await connection.close();
     }

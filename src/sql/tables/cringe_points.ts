@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { getDatabaseConnection } from '../database-availability';
 import { selectExecuteOptions } from '../query-options';
 import { ProfitType } from './profits';
 
@@ -24,7 +25,7 @@ WHERE user_id = :userId
 
 async function getUserCringePoints(userId: string): Promise<number|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<CringePoints> = await connection.execute(getUserQuery, {userId}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -53,7 +54,7 @@ interface CringePointsUser extends CringePoints {
 
 async function getTopCringePoints(): Promise<CringePointsUser[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<CringePointsUser> = await connection.execute(getTopQuery, {}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -75,7 +76,7 @@ ORDER BY points DESC
 
 async function getAllUserCringePoints(): Promise<CringePointsUser[]> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<CringePointsUser> = await connection.execute(getAllUserQuery, {}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -100,7 +101,7 @@ WHERE user_id != ${process.env.CLIENT_ID}
 
 async function getUserAvgCringePoints(): Promise<AvgCringePoints|null> {
     try {
-        const connection = await oracledb.getConnection();
+        const connection = await getDatabaseConnection();
         const result: oracledb.Result<AvgCringePoints> = await connection.execute(getUserAvgQuery, {}, selectExecuteOptions);
         await connection.close();
         if (result && result.rows && result.rows.length !== 0) {
@@ -126,31 +127,30 @@ MERGE INTO cringe_points dest
 
 type CringePointsUpdate = { userId: string, points: number }
 async function updateCringePoints(arr: CringePointsUpdate[]) {
+    if (arr.length === 0) return;
+
+    let connection: oracledb.Connection | undefined;
     try {
-        const connection = await oracledb.getConnection();
+        connection = await getDatabaseConnection();
         for (const {userId, points} of arr) {
-            await connection.execute(updateQuery, {userId, points});
+            await connection.execute(updateQuery, {userId, points}, { autoCommit: false });
         }
-        await connection.close();
+        await connection.commit();
     }
     catch (err) {
+        if (connection) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                throw new Error(`updateCringePoints failed: ${err}; rollback failed: ${rollbackError}`);
+            }
+        }
         throw new Error(`updateCringePoints: ${err}`);
-    }
-}
-
-async function houseUserTransfer(arr: CringePointsUpdate[]) {
-    try {
-        if (!process.env.CLIENT_ID) return;
-        const updates: CringePointsUpdate[] = [];
-        for (const {userId, points} of arr) {
-            updates.push({userId, points});
-            updates.push({userId: process.env.CLIENT_ID, points: -points});
+    } finally {
+        if (connection) {
+            await connection.close();
         }
-        await updateCringePoints(updates);
-    }
-    catch (err) {
-        throw new Error(`houseUserTransfer: ${err}`);
     }
 }
 
-export { createTableCringePoints, getUserCringePoints, getTopCringePoints, getAllUserCringePoints, getUserAvgCringePoints, updateCringePoints, houseUserTransfer, CringePointsUpdate };
+export { createTableCringePoints, getUserCringePoints, getTopCringePoints, getAllUserCringePoints, getUserAvgCringePoints, updateCringePoints, CringePointsUpdate };

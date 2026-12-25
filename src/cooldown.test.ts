@@ -1,10 +1,12 @@
 import { Cooldown, RewardCooldown } from './cooldown';
 import * as sqlCringePoints from './sql/tables/cringe_points';
+import { markDatabaseAvailable } from './sql/database-availability';
 import { mockVoidPromise } from './tests/testUtil';
 
 beforeEach(() => {
     jest.clearAllTimers();
     jest.useFakeTimers();
+    markDatabaseAvailable();
 });
 afterAll(() => {
     jest.useRealTimers();

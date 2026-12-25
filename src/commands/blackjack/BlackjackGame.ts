@@ -3,16 +3,18 @@ import { Value } from '../../cards/Card';
 import Deck from '../../cards/Deck';
 import Hand from '../../cards/Hand';
 import { emptyEmbedField, emptyEmbedFieldInline } from '../../util/discordUtil';
-import { houseUserTransfer } from '../../sql/tables/cringe_points';
 import { timeInMS } from '../../util/util';
 import EventEmitter from 'events';
 import TypedEmitter from 'typed-emitter';
-import { ProfitType, updateProfits } from '../../sql/tables/profits';
+import { ProfitType } from '../../sql/tables/profits';
+import { getHouseTransferPointUpdates, updatePointsAndProfits } from '../../sql/points-and-profits';
 
 type BlackjackEvents = {
     end: (user: User, wager: number, profit: number, client: Client, channelId: string) => Promise<void>
-  }
-const blackjackEmitter = new EventEmitter() as TypedEmitter<BlackjackEvents>;
+    error: (error: unknown) => void
+}
+const blackjackEmitter = new EventEmitter({captureRejections: true}) as TypedEmitter<BlackjackEvents>;
+blackjackEmitter.on('error', error => console.error('Blackjack event listener failed:', error));
 
 const maxWager = 1_000_000;
 const maxDecks = 100;
@@ -60,6 +62,7 @@ class BlackjackGame {
     private dealerHandValue: number = 0;
     private lastAction: PlayerOption|undefined;
     private ended: boolean = false;
+    private settlementStarted = false;
     private result: EndGameResult|undefined;
     private payout: number = 0;
     private static _idleTimeout: number = 15 * timeInMS.minute;
@@ -99,18 +102,19 @@ class BlackjackGame {
     }
 
     async endGame(result: EndGameResult) {
-        let profit = 0;
-        if (result === EndGameResults.Win) {
-            profit = this.payout;
-        }
-        else if (result === EndGameResults.Lose) {
-            profit = -this.wager;
-        }
+        if (this.ended || this.settlementStarted) return;
+        this.settlementStarted = true;
+
+        const profit = result === EndGameResults.Win
+            ? this.payout
+            : result === EndGameResults.Lose
+                ? -this.wager
+                : 0;
         if (profit !== 0) {
-            await Promise.all([
-                houseUserTransfer([{userId: this.user.id, points: profit}]), 
-                updateProfits([{userId: this.user.id, type: ProfitType.Blackjack, profit}])
-            ]);
+            await updatePointsAndProfits(
+                getHouseTransferPointUpdates([{userId: this.user.id, points: profit}]),
+                [{userId: this.user.id, type: ProfitType.Blackjack, profit}],
+            );
         }
         
         this.result = result;
@@ -119,6 +123,10 @@ class BlackjackGame {
     }
 
     async input(option: PlayerOption): Promise<{valid: boolean, msg?: string}> {
+        if (this.ended || this.settlementStarted) {
+            return {valid: false, msg: 'This blackjack game is already ending or has ended.'};
+        }
+
         this.lastAction = option;
         if (option === PlayerOptions.Hit) {
             this.drawPlayerCard();
@@ -134,7 +142,7 @@ class BlackjackGame {
         }
         else {
             if (option === PlayerOptions.Double) {
-                if (this.balance <= this.wager * 2) {
+                if (this.balance < this.wager * 2) {
                     return {valid: false, msg: `You do not have enough points to Double Down (Balance: ${this.balance.toLocaleString()}).`};
                 }
                 this.wager *= 2;
@@ -147,23 +155,7 @@ class BlackjackGame {
                 }
             }
 
-            // Dealer's Turn
-            while (this.dealerHandValue < 17) {
-                this.drawDealerCard();
-            }
-
-            if (this.dealerHandValue > 21) {
-                await this.endGame(EndGameResults.Win);
-            }
-            else if (this.dealerHandValue < this.playerHandValue) {
-                await this.endGame(EndGameResults.Win);
-            }
-            else if (this.dealerHandValue > this.playerHandValue) {
-                await this.endGame(EndGameResults.Lose);
-            }
-            else {
-                await this.endGame(EndGameResults.Tie);
-            }
+            await this.endGame(this.resolveDealerTurn());
         }
         return {valid: true};
     }
@@ -236,15 +228,31 @@ class BlackjackGame {
     }
 
     private drawPlayerCard(): void {
-        const card = this.deck.draw();
-        if (card) this.playerHand.add(card);
-        this.playerHandValue = this.calculateHandValue(this.playerHand);
+        this.playerHandValue = this.drawCard(this.playerHand);
     }
 
     private drawDealerCard(): void {
+        this.dealerHandValue = this.drawCard(this.dealerHand);
+    }
+
+    private drawCard(hand: Hand): number {
         const card = this.deck.draw();
-        if (card) this.dealerHand.add(card);
-        this.dealerHandValue = this.calculateHandValue(this.dealerHand);
+        if (card) hand.add(card);
+        return this.calculateHandValue(hand);
+    }
+
+    private resolveDealerTurn(): EndGameResult {
+        while (this.dealerHandValue < 17) {
+            this.drawDealerCard();
+        }
+
+        if (this.dealerHandValue > 21 || this.dealerHandValue < this.playerHandValue) {
+            return EndGameResults.Win;
+        }
+        if (this.dealerHandValue > this.playerHandValue) {
+            return EndGameResults.Lose;
+        }
+        return EndGameResults.Tie;
     }
 
     private calculateHandValue(hand: Hand): number {

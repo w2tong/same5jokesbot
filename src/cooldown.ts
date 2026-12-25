@@ -1,5 +1,6 @@
 import { Collection } from 'discord.js';
 import { updateCringePoints } from './sql/tables/cringe_points';
+import { isDatabaseAvailable } from './sql/database-availability';
 
 class Cooldown {
     private timestamps = new Collection<string, number>();
@@ -30,6 +31,7 @@ class RewardCooldown extends Cooldown {
     }
 
     async reward(userId: string) {
+        if (!isDatabaseAvailable()) return;
         if (this.onCooldown(userId)) return;
         this.setCooldown(userId);
         await updateCringePoints([{userId, points: this.points}]);
