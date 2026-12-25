@@ -5,13 +5,12 @@ import { getRandomRange } from '../util/util';
 import schedule from 'node-schedule';
 import dailies, { DailyId } from './dailies';
 import { getDailyProgress, insertDailyProgress, truncateDailyProgress, updateDailyProgress } from '../sql/tables/daily_progress';
-import { getUserCringePoints, updateCringePoints } from '../sql/tables/cringe_points';
 import { emptyEmbedFieldInline, fetchChannel } from '../util/discordUtil';
 import { slotsEmitter } from '../commands/slots/subcommands/spin';
 import { lotteryEmitter } from '../commands/lottery/lotteryManager';
 import { stealEmitter } from '../commands/steal/stealManager';
 import { deathRollEmitter } from '../commands/death-roll/DeathRoll';
-import { getDailyCoins, updateDailyCoins } from '../sql/tables/daily_coins';
+import { completeDailyReward } from '../sql/daily-completion';
 
 let currDailies: Set<DailyId> = new Set<DailyId>();
 function generateDailies(num: number) {
@@ -90,13 +89,13 @@ async function completeDaily(dailyId: DailyId, user: User, client: Client, chann
         const daily = userDailies[user.id][dailyId];
         if (daily.completed) return;
         if (daily.progress >= dailies[dailyId].maxProgress) {
-            daily.progress = dailies[dailyId].maxProgress;
+            const { maxProgress, reward } = dailies[dailyId];
+            const balances = await completeDailyReward(user.id, dailyId, maxProgress, reward);
+            if (!balances) return;
+            daily.progress = maxProgress;
             daily.completed = true;
-            await updateDailyProgress(user.id, dailyId, daily.progress, daily.completed);
 
             const channel = await fetchChannel(client, channelId ?? process.env.CASINO_CHANNEL_ID ?? '');
-            const balance = await getUserCringePoints(user.id) ?? 0;
-            const coins = await getDailyCoins(user.id) ?? 0;
             if (channel && channel.isTextBased() && 'send' in channel) {
                 const embed = new EmbedBuilder()
                     .setAuthor({ name: `${user.username} completed a Daily Quest`, iconURL: user.displayAvatarURL() })
@@ -105,19 +104,16 @@ async function completeDaily(dailyId: DailyId, user: User, client: Client, chann
                         { name: 'Quest', value: dailies[dailyId].description, inline: true },
                         emptyEmbedFieldInline,
 
-                        { name: 'Point Balance', value: `${balance.toLocaleString()} (+${dailies[dailyId].reward.toLocaleString()})`, inline: true },
-                        { name: 'New Point Balance', value: (balance + dailies[dailyId].reward).toLocaleString(), inline: true },
+                        { name: 'Point Balance', value: `${(balances.points - reward).toLocaleString()} (+${reward.toLocaleString()})`, inline: true },
+                        { name: 'New Point Balance', value: balances.points.toLocaleString(), inline: true },
                         emptyEmbedFieldInline,
 
-                        { name: 'Coin Balance', value: `${coins.toLocaleString()} (+1)`, inline: true },
-                        { name: 'New Coin Balance', value: (coins + 1).toLocaleString(), inline: true },
+                        { name: 'Coin Balance', value: `${(balances.coins - 1).toLocaleString()} (+1)`, inline: true },
+                        { name: 'New Coin Balance', value: balances.coins.toLocaleString(), inline: true },
                         emptyEmbedFieldInline
                     );
                 await channel.send({ embeds: [embed] }).catch(console.error);
             }
-
-            await updateCringePoints([{ userId: user.id, points: dailies[dailyId].reward }]);
-            await updateDailyCoins(user.id, 1);
         }
     }
 }
