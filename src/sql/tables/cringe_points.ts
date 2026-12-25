@@ -126,15 +126,29 @@ MERGE INTO cringe_points dest
 
 type CringePointsUpdate = { userId: string, points: number }
 async function updateCringePoints(arr: CringePointsUpdate[]) {
+    if (arr.length === 0) return;
+
+    let connection: oracledb.Connection | undefined;
     try {
-        const connection = await oracledb.getConnection();
+        connection = await oracledb.getConnection();
         for (const {userId, points} of arr) {
-            await connection.execute(updateQuery, {userId, points});
+            await connection.execute(updateQuery, {userId, points}, { autoCommit: false });
         }
-        await connection.close();
+        await connection.commit();
     }
     catch (err) {
+        if (connection) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                throw new Error(`updateCringePoints failed: ${err}; rollback failed: ${rollbackError}`);
+            }
+        }
         throw new Error(`updateCringePoints: ${err}`);
+    } finally {
+        if (connection) {
+            await connection.close();
+        }
     }
 }
 
