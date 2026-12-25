@@ -1,4 +1,4 @@
-import { ChatInputCommandInteraction, Interaction, MessageFlags } from 'discord.js';
+import { ChatInputCommandInteraction, Interaction, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { commandExecute, commandAutocomplete } from '../commands/commands';
 import {
     isDatabaseAvailable,
@@ -12,7 +12,25 @@ const databaseIndependentCommands = new Set([
     'roll-for',
 ]);
 
+// These commands need access to their original channel to update the game message after a collector ends.
+const commandsRequiringChannelAccess = new Set([
+    'blackjack',
+    'death-roll',
+]);
+
 const databaseUnavailableMessage = 'The database is currently unavailable.';
+const channelAccessMessage = 'I cannot run commands in this channel because I need View Channel and Send Messages permissions. In threads, I also need Send Messages in Threads.';
+
+function hasChannelAccess(interaction: ChatInputCommandInteraction): boolean {
+    if (!interaction.inGuild()) return true;
+
+    const sendPermission = interaction.channel?.isThread()
+        ? PermissionFlagsBits.SendMessagesInThreads
+        : PermissionFlagsBits.SendMessages;
+
+    return interaction.appPermissions.has(PermissionFlagsBits.ViewChannel)
+        && interaction.appPermissions.has(sendPermission);
+}
 
 function commandRequiresDatabase(interaction: ChatInputCommandInteraction): boolean {
     const { commandName } = interaction;
@@ -41,6 +59,14 @@ async function replyToCommandError(interaction: ChatInputCommandInteraction, con
 
 export default async (interaction: Interaction) => {
     if (interaction.isChatInputCommand() && commandExecute[interaction.commandName]) {
+        if (
+            commandsRequiringChannelAccess.has(interaction.commandName)
+            && !hasChannelAccess(interaction)
+        ) {
+            await replyToCommandError(interaction, channelAccessMessage);
+            return;
+        }
+
         if (commandRequiresDatabase(interaction) && !isDatabaseAvailable()) {
             await replyToCommandError(interaction, databaseUnavailableMessage);
             return;

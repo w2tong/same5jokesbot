@@ -1,4 +1,4 @@
-import { Interaction, MessageFlags } from 'discord.js';
+import { Interaction, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { commandAutocomplete, commandExecute } from '../commands/commands';
 import {
     isDatabaseAvailable,
@@ -10,6 +10,7 @@ import interactionCreate from './interactionCreate';
 jest.mock('../commands/commands', () => ({
     commandExecute: {
         disperse: jest.fn(),
+        'death-roll': jest.fn(),
         roll: jest.fn(),
         tax: jest.fn(),
     },
@@ -21,6 +22,7 @@ jest.mock('../commands/commands', () => ({
 const dbCommand = commandExecute.disperse as jest.MockedFunction<typeof commandExecute.disperse>;
 const localCommand = commandExecute.roll as jest.MockedFunction<typeof commandExecute.roll>;
 const taxCommand = commandExecute.tax as jest.MockedFunction<typeof commandExecute.tax>;
+const deathRollCommand = commandExecute['death-roll'] as jest.MockedFunction<typeof commandExecute['death-roll']>;
 const introAutocomplete = commandAutocomplete['set-user-intro'] as jest.MockedFunction<typeof commandAutocomplete['set-user-intro']>;
 
 beforeEach(() => {
@@ -35,12 +37,29 @@ afterEach(() => {
 
 function chatInputInteraction(
     commandName: string,
-    options: { deferred?: boolean; replied?: boolean; } = {},
+    options: {
+        deferred?: boolean;
+        replied?: boolean;
+        inGuild?: boolean;
+        isThread?: boolean;
+        permissions?: bigint[];
+    } = {},
 ) {
+    const permissions = new Set(options.permissions ?? [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+    ]);
     return {
         commandName,
         deferred: options.deferred ?? false,
         replied: options.replied ?? false,
+        inGuild: () => options.inGuild ?? true,
+        appPermissions: {
+            has: jest.fn((permission: bigint) => permissions.has(permission)),
+        },
+        channel: {
+            isThread: () => options.isThread ?? false,
+        },
         isChatInputCommand: () => true,
         isAutocomplete: () => false,
         reply: jest.fn().mockResolvedValue(undefined),
@@ -83,6 +102,44 @@ test('allows static tax information while the database is unavailable', async ()
 
     expect(taxCommand).toHaveBeenCalledWith(interaction);
     expect(interaction.reply).not.toHaveBeenCalled();
+});
+
+test('rejects death rolls when the bot cannot send messages in the channel', async () => {
+    const interaction = chatInputInteraction('death-roll', {
+        permissions: [PermissionFlagsBits.ViewChannel],
+    });
+
+    await interactionCreate(interaction as unknown as Interaction);
+
+    expect(deathRollCommand).not.toHaveBeenCalled();
+    expect(interaction.reply).toHaveBeenCalledWith({
+        content: 'I cannot run commands in this channel because I need View Channel and Send Messages permissions. In threads, I also need Send Messages in Threads.',
+        flags: MessageFlags.Ephemeral,
+    });
+});
+
+test('allows commands that do not require bot channel access', async () => {
+    const interaction = chatInputInteraction('roll', {
+        permissions: [],
+    });
+
+    await interactionCreate(interaction as unknown as Interaction);
+
+    expect(localCommand).toHaveBeenCalledWith(interaction);
+});
+
+test('requires thread send permission for death rolls invoked in threads', async () => {
+    const interaction = chatInputInteraction('death-roll', {
+        isThread: true,
+        permissions: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessagesInThreads,
+        ],
+    });
+
+    await interactionCreate(interaction as unknown as Interaction);
+
+    expect(deathRollCommand).toHaveBeenCalledWith(interaction);
 });
 
 test('marks the database unavailable and edits a deferred reply after a connection failure', async () => {
