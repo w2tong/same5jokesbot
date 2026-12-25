@@ -1,13 +1,7 @@
 import getTextResponse from './text';
-import { mockGetCurrentDisperseStreakZero, mockGetCurrentDisperseStreakThree } from '../tests/mockQueryFunctions';
-import * as sqlCurrentDisperseStreak from '../sql/tables/current_disperse_streak';
-import * as sqlDisperseStreakBreaks from '../sql/tables/disperse_streak_breaks';
-import * as sqlDisperseStreakHighscore from '../sql/tables/disperse_streak_highscore';
-import * as sqlGamerStats from '../sql/tables/gamers_stats';
-import * as sqlCringePoints from '../sql/tables/cringe_points';
+import * as sqlGamersResponse from '../sql/gamers-response';
 import { Emotes, emotes } from '../util/emotes';
 import * as logger from '../logger';
-import { mockVoidPromise, mockTruePromise, mockFalsePromise } from '../tests/testUtil';
 import { bold } from 'discord.js';
 
 const mockDate = new Date('2023-01-01');
@@ -56,18 +50,18 @@ describe('Translate', () => {
 });
 
 describe('Gamers', () => {
-
-    jest.spyOn(sqlGamerStats, 'updateGamersStats').mockImplementation(mockVoidPromise);
-    jest.spyOn(sqlCurrentDisperseStreak, 'getCurrentDisperseStreak').mockImplementation(mockGetCurrentDisperseStreakThree);
-    jest.spyOn(sqlCringePoints, 'updateCringePoints').mockImplementation(mockVoidPromise);
-    const mockUpdateCurrentDisperseStreak = jest.spyOn(sqlCurrentDisperseStreak, 'updateCurrentDisperseStreak').mockImplementation(mockVoidPromise);
-    let mockInsertDisperseStreakHighScore = jest.spyOn(sqlDisperseStreakHighscore, 'insertDisperseStreakHighScore').mockImplementation(mockFalsePromise);
-    const mockUpdateDisperseStreakBreaks = jest.spyOn(sqlDisperseStreakBreaks, 'updateDisperseStreakBreaks').mockImplementation(mockVoidPromise);
+    const mockProcessGamersResponse = jest.spyOn(sqlGamersResponse, 'processGamersResponse');
 
     afterEach(() => {
         jest.spyOn(global.Math, 'random').mockReturnValue(0.5);
-        jest.spyOn(sqlCurrentDisperseStreak, 'getCurrentDisperseStreak').mockImplementation(mockGetCurrentDisperseStreakThree);
-        mockInsertDisperseStreakHighScore = jest.spyOn(sqlDisperseStreakHighscore, 'insertDisperseStreakHighScore').mockImplementation(mockFalsePromise);
+        mockProcessGamersResponse.mockResolvedValue({
+            previousStreak: 3,
+            newStreak: 4,
+            previousUserIds: 'user1,user2,user3',
+            newUserIds: 'user1,user2,user3,user-id',
+            isHighScore: false,
+            reward: 4000,
+        });
     });
     
     test('empty string', async () => {
@@ -82,42 +76,40 @@ describe('Gamers', () => {
         jest.spyOn(global.Math, 'random').mockReturnValue(0.1);
         const res = await getTextResponse('gamers', 'user-id', 'username', 'guild-id');
         expect(res).toBe(`Rise up!\nDisperse Streak: ${bold('3')} broken by ${bold('username')}`);
-        expect(mockInsertDisperseStreakHighScore).toBeCalledTimes(0);
-        expect(mockUpdateDisperseStreakBreaks.mock.lastCall).toEqual(['user-id', 3]);
-        expect(mockUpdateCurrentDisperseStreak.mock.lastCall).toEqual(['guild-id', '2023-01-01 00:00:00', 'user-id', 0]);
+        expect(mockProcessGamersResponse).toHaveBeenCalledWith('guild-id', 'user-id', 'Rise up!');
     });
     test('Disperse! zero streak', async () => {
-        jest.spyOn(sqlCurrentDisperseStreak, 'getCurrentDisperseStreak').mockImplementation(mockGetCurrentDisperseStreakZero);
+        mockProcessGamersResponse.mockResolvedValue({
+            previousStreak: 0,
+            newStreak: 1,
+            previousUserIds: '',
+            newUserIds: 'user-id',
+            isHighScore: false,
+            reward: 0,
+        });
         const res = await getTextResponse('gamers', 'user-id', '', 'guild-id');
         expect(res).toBe('Disperse!');
-        expect(mockUpdateCurrentDisperseStreak.mock.lastCall).toEqual(['guild-id', '2023-01-01 00:00:00', 'user-id', 1]);
-        expect(mockInsertDisperseStreakHighScore.mock.lastCall).toEqual(['guild-id', '2023-01-01 00:00:00', 'user-id', 1]);
-        expect(mockUpdateDisperseStreakBreaks).toBeCalledTimes(0);
+        expect(mockProcessGamersResponse).toHaveBeenCalledWith('guild-id', 'user-id', 'Disperse!');
     });
     test('Disperse! three streak', async () => {
-        jest.spyOn(sqlDisperseStreakHighscore, 'insertDisperseStreakHighScore').mockImplementation(mockTruePromise);
+        mockProcessGamersResponse.mockResolvedValue({
+            previousStreak: 3,
+            newStreak: 4,
+            previousUserIds: 'user1,user2,user3',
+            newUserIds: 'user1,user2,user3,user-id',
+            isHighScore: true,
+            reward: 4000,
+        });
         const res = await getTextResponse('gamers', 'user-id', '', 'guild-id');
         expect(res).toBe(`Disperse!\nNEW HIGHSCORE: ${bold('4')} (or the same)`);
-        expect(mockUpdateCurrentDisperseStreak.mock.lastCall).toEqual(['guild-id', '2023-01-01 00:00:00', 'user1,user2,user3,user-id', 4]);
-        expect(mockInsertDisperseStreakHighScore.mock.lastCall).toEqual(['guild-id', '2023-01-01 00:00:00', 'user1,user2,user3,user-id', 4]);
-        expect(mockUpdateDisperseStreakBreaks).toBeCalledTimes(0);
+        expect(mockProcessGamersResponse).toHaveBeenCalledWith('guild-id', 'user-id', 'Disperse!');
     });
     test('Discharge!', async () => {
         jest.spyOn(global.Math, 'random').mockReturnValue(0.9);
         const res = await getTextResponse('gamers', 'user-id', 'username', 'guild-id');
         expect(res).toBe(`Discharge!\nDisperse Streak: ${bold('3')} broken by ${bold('username')}`);
-        expect(mockInsertDisperseStreakHighScore).toBeCalledTimes(0);
-        expect(mockUpdateDisperseStreakBreaks.mock.lastCall).toEqual(['user-id', 3]);
-        expect(mockUpdateCurrentDisperseStreak.mock.lastCall).toEqual(['guild-id', '2023-01-01 00:00:00', 'user-id', 0]);
+        expect(mockProcessGamersResponse).toHaveBeenCalledWith('guild-id', 'user-id', 'Discharge!');
     });
-    // test('throw error', async () => {
-    //     jest.spyOn(sqlDisperseStreakHighscore, 'insertDisperseStreakHighScore').mockImplementation(() => {
-    //         throw new Error('test error');
-    //     });
-    //     const loggerSpy = jest.spyOn(logger, 'logError');
-    //     await getTextResponse('gamers', 'user-id', '', 'guild-id');
-    //     expect(loggerSpy).toBeCalledTimes(1);
-    // });
 });
 
 describe('Bazinga!', () => {

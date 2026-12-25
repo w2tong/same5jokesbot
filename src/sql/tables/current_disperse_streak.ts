@@ -25,41 +25,26 @@ interface CurrentDisperseStreak {
     STREAK: number;
 }
 async function getCurrentDisperseStreak(guildId: string): Promise<CurrentDisperseStreak> {
+    let connection: oracledb.Connection | undefined;
     try {
-        const connection = await oracledb.getConnection();
-        const result: oracledb.Result<CurrentDisperseStreak> = await connection.execute(getQuery, {guildId}, selectExecuteOptions);
-        await connection.close();
+        connection = await oracledb.getConnection();
+        const result: oracledb.Result<CurrentDisperseStreak> = await connection.execute(getQuery, { guildId }, selectExecuteOptions);
         if (result && result.rows && result.rows[0]) {
             return result.rows[0];
         }
-        return {STREAK_DATE: '', USER_IDS: '', STREAK: 0};
+        return { STREAK_DATE: '', USER_IDS: '', STREAK: 0 };
     }
     catch (err) {
         throw new Error(`getCurrentDisperseStreak: ${err}`);
+    } finally {
+        if (connection) {
+            await connection.close();
+        }
     }
 }
 
-const updateQuery = `
-MERGE INTO current_disperse_streak dest
-    USING( SELECT :guildId AS guild_id, TO_DATE(:streakDate, 'YYYY/MM/DD HH24:MI:SS') AS streak_date, :userIds AS user_ids, :streak AS streak FROM dual) src
-        ON( dest.guild_id = src.guild_id )
-    WHEN MATCHED THEN
-            UPDATE SET user_ids = src.user_ids, streak = src.streak, streak_date = src.streak_date
-    WHEN NOT MATCHED THEN
-        INSERT( guild_id, streak_date, user_ids, streak ) 
-        VALUES( src.guild_id, src.streak_date, src.user_ids, src.streak )
-`;
-
-async function updateCurrentDisperseStreak(guildId: string, streakDate: string, userIds: string, streak: number) {
-    try {
-        const connection = await oracledb.getConnection();
-        await connection.execute(updateQuery, {guildId, streakDate, userIds, streak});
-        await connection.close();
-    }
-    catch (err) {
-        throw new Error(`updateCurrentDisperseStreak: ${err}`);
-    }
-}
-
-
-export { createTableCurrentDisperseStreak, getCurrentDisperseStreak, updateCurrentDisperseStreak, CurrentDisperseStreak };
+export {
+    createTableCurrentDisperseStreak,
+    getCurrentDisperseStreak,
+    CurrentDisperseStreak
+};

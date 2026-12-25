@@ -42,24 +42,4 @@ async function getDisperseStreakHighscore(guildId: string): Promise<DisperseStre
     }
 }
 
-const insertQuery = `
-INSERT INTO disperse_streak_highscore ( guild_id, streak_date, user_ids, streak )
-SELECT :guildId, TO_DATE(:streakDate, 'YYYY/MM/DD HH24:MI:SS'), :userIds, :streak FROM dual
-WHERE :streak >= (SELECT MAX(streak) FROM disperse_streak_highscore WHERE :guildId = guild_id)
-OR NOT EXISTS (SELECT * FROM  disperse_streak_highscore WHERE :guildId = guild_id)
-`;
-
-async function insertDisperseStreakHighScore(guildId: string, streakDate: string, userIds: string, streak: number): Promise<boolean> {
-    try {
-        const connection = await oracledb.getConnection();
-        const result = await connection.execute(insertQuery, {guildId, streakDate, userIds, streak});
-        await connection.close();
-        if (result.rowsAffected && result.rowsAffected > 0) return true;
-        return false;
-    }
-    catch (err) {
-        throw new Error(`insertDisperseStreakHighScore: ${err}`);
-    }
-}
-
-export { createTableDisperseStreakHighscore, getDisperseStreakHighscore, insertDisperseStreakHighScore };
+export { createTableDisperseStreakHighscore, getDisperseStreakHighscore };

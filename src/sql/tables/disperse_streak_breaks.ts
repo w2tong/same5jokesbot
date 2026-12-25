@@ -37,29 +37,6 @@ async function getDisperseStreakBreaks(userId: string): Promise<DisperseStreakBr
     }
 }
 
-const updateQuery = `
-MERGE INTO disperse_streak_breaks dest
-    USING( SELECT :userId AS user_id, :score AS score FROM dual) src
-        ON( dest.user_id = src.user_id )
-    WHEN MATCHED THEN
-        UPDATE SET breaks = dest.breaks + 1, score = dest.score + src.score
-    WHEN NOT MATCHED THEN
-        INSERT( user_id, breaks, score ) 
-        VALUES( src.user_id, 1, src.score )
-`;
-
-async function updateDisperseStreakBreaks(userId: string, score: number) {
-    try {
-        const connection = await oracledb.getConnection();
-        await connection.execute(updateQuery, {userId, score});
-        await connection.close();
-    }
-    catch (err) {
-        throw new Error(`updateDisperseStreakBreaks: ${err}`);
-    }
-    
-}
-
 const getTopDisperseStreakBreaksQuery =`
 SELECT *
 FROM disperse_streak_breaks
@@ -86,4 +63,4 @@ async function getTopDisperseStreakBreaks(): Promise<TopDisperseStreakBreaks[]> 
     }
 }
 
-export { createTableDisperseStreakBreaks, getDisperseStreakBreaks, updateDisperseStreakBreaks, getTopDisperseStreakBreaks };
+export { createTableDisperseStreakBreaks, getDisperseStreakBreaks, getTopDisperseStreakBreaks };

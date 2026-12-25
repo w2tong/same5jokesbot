@@ -1,10 +1,6 @@
 import { Emotes, emotes } from '../util/emotes';
-import { getCurrentDisperseStreak, updateCurrentDisperseStreak } from '../sql/tables/current_disperse_streak';
-import { updateDisperseStreakBreaks } from '../sql/tables/disperse_streak_breaks';
-import { insertDisperseStreakHighScore } from '../sql/tables/disperse_streak_highscore';
-import { updateGamersStats } from '../sql/tables/gamers_stats';
+import { processGamersResponse, GamersResponse } from '../sql/gamers-response';
 import { getRandomRange } from '../util/util';
-import { updateCringePoints } from '../sql/tables/cringe_points';
 import { bold } from 'discord.js';
 
 // Where is Andy random response
@@ -60,9 +56,6 @@ function getAlam(): string {
     return `${alam[getRandomRange(alam.length)]}`;
 }
 
-const disperseRewardBase = 1000;
-const disperseRewardMultiplier = 4;
-
 const regexToText = [
     {
         regex: /where.*andy/,
@@ -75,31 +68,18 @@ const regexToText = [
     {
         regex: /^gamers$/,
         getText: async (_command: string, userId: string, username: string, guildId: string) => {
-            let res = getGamersResponse();
-            void updateGamersStats(userId, res);
-            const disperseCurrentStreak = await getCurrentDisperseStreak(guildId);
-            if (res === 'Disperse!') {
-                const streak = disperseCurrentStreak.STREAK+1;
-                if (streak > 1) {
-                    await updateCringePoints([{userId, points: disperseRewardBase * (disperseRewardMultiplier ** (streak-2))}]);
-                }
-                const date = new Date().toISOString().slice(0, 19).replace('T', ' ');
-                const userIds = (disperseCurrentStreak.STREAK === 0) ? userId : `${disperseCurrentStreak.USER_IDS},${userId}`;
-                void updateCurrentDisperseStreak(guildId, date, userIds, streak);
-                const inserted = await insertDisperseStreakHighScore(guildId, date, userIds, streak);
-                if (inserted) {
-                    res = `${res}\nNEW HIGHSCORE: ${bold(`${streak}`)} (or the same)`;
-                }
+            const response = getGamersResponse() as GamersResponse;
+            const streak = await processGamersResponse(guildId, userId, response);
+
+            if (response === 'Disperse!') {
+                return streak.isHighScore
+                    ? `${response}\nNEW HIGHSCORE: ${bold(`${streak.newStreak}`)} (or the same)`
+                    : response;
             }
-            else {
-                if (disperseCurrentStreak.STREAK > 1) {
-                    res = `${res}\nDisperse Streak: ${bold(`${disperseCurrentStreak.STREAK}`)} broken by ${bold(username)}`;
-                    void updateDisperseStreakBreaks(userId, disperseCurrentStreak.STREAK);
-                }
-                const date = new Date().toISOString().slice(0, 19).replace('T', ' ');
-                void updateCurrentDisperseStreak(guildId, date, userId, 0);
-            }
-            return res;
+
+            return streak.previousStreak > 1
+                ? `${response}\nDisperse Streak: ${bold(`${streak.previousStreak}`)} broken by ${bold(username)}`
+                : response;
         }
     },
     {
