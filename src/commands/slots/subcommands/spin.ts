@@ -1,7 +1,8 @@
 import { ChatInputCommandInteraction, Client, EmbedBuilder, SlashCommandSubcommandBuilder, User, bold } from 'discord.js';
 import { Emotes, emotes } from '../../../util/emotes';
-import { getUserCringePoints, houseUserTransfer } from '../../../sql/tables/cringe_points';
-import { ProfitType, updateProfits } from '../../../sql/tables/profits';
+import { getUserCringePoints } from '../../../sql/tables/cringe_points';
+import { ProfitType } from '../../../sql/tables/profits';
+import { getHouseTransferPointUpdates, updatePointsAndProfits } from '../../../sql/points-and-profits';
 import EventEmitter from 'events';
 import TypedEmitter from 'typed-emitter';
 import spin from '../spin';
@@ -46,15 +47,16 @@ async function execute(interaction: ChatInputCommandInteraction) {
         }
 
         const profit = winnings - totalWager;
-        slotsEmitter.emit('end', user, totalWager, profit, interaction.client, interaction.channelId);
-
         const balanceFieldValue = `${balance.toLocaleString()} (${profit > 0 ? '+' : ''}${profit.toLocaleString()})`;
         const newBalanceFieldValue = (balance + profit).toLocaleString();
 
         if (profit !== 0) {
-            await houseUserTransfer([{ userId: user.id, points: profit }]);
-            await updateProfits([{ userId: user.id, type: ProfitType.Slots, profit }]);
+            await updatePointsAndProfits(
+                getHouseTransferPointUpdates([{userId: user.id, points: profit}]),
+                [{userId: user.id, type: ProfitType.Slots, profit}],
+            );
         }
+        slotsEmitter.emit('end', user, totalWager, profit, interaction.client, interaction.channelId);
 
         const embed = new EmbedBuilder()
             .setAuthor({ name: `${user.username}'s spin${numOfSpins > 1 ? 's' : ''}`, iconURL: user.displayAvatarURL() })

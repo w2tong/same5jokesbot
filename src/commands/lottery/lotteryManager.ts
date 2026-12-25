@@ -1,11 +1,12 @@
 import schedule from 'node-schedule';
 import { dateToDbString, getRandomRange, timeInMS } from '../../util/util';
 import { Lottery, getActiveLottery, getCurrentLottery, insertLottery } from '../../sql/tables/lottery';
-import { getUserCringePoints, houseUserTransfer } from '../../sql/tables/cringe_points';
+import { getUserCringePoints } from '../../sql/tables/cringe_points';
 import { JackpotWinner, LotteryTicket, getJackpotWinners, getUnclaimedUsers, getUserLotteryTickets, claimLotteryTickets, getUnclaimedUserTicketsCount } from '../../sql/tables/lottery_ticket';
 import { ChannelType, Client, EmbedBuilder, TextChannel, User, bold, roleMention, time, userMention } from 'discord.js';
 import { emptyEmbedFieldInline, fetchChannel, fetchUser, header, MessageEmbedLimit } from '../../util/discordUtil';
-import { ProfitType, updateProfits } from '../../sql/tables/profits';
+import { ProfitType } from '../../sql/tables/profits';
+import { getHouseTransferPointUpdates, updatePointsAndProfits } from '../../sql/points-and-profits';
 import { buyLotteryTicket } from '../../sql/lottery-purchase';
 import { logError } from '../../logger';
 import EventEmitter from 'events';
@@ -237,8 +238,10 @@ async function claimTickets(user: User, lottery: Lottery, tickets: LotteryTicket
         ticketWinnings.push({numbers: tickets[i].NUMBERS, winnings, jackpotWinnings });
         totalWinnings += winnings + jackpotWinnings;
     }
-    if (totalWinnings > 0) await houseUserTransfer([{userId: user.id, points: totalWinnings}]);
-    await updateProfits([{userId: user.id, type: ProfitType.Lottery, profit: totalWinnings}]);
+    await updatePointsAndProfits(
+        totalWinnings > 0 ? getHouseTransferPointUpdates([{userId: user.id, points: totalWinnings}]) : [],
+        [{userId: user.id, type: ProfitType.Lottery, profit: totalWinnings}],
+    );
     return {embed: createUserTicketsEmbed(user, totalWinnings, ticketWinnings), winnings: totalWinnings};
 }
 

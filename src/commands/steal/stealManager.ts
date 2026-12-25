@@ -1,16 +1,17 @@
 import { Client, Collection, EmbedBuilder, InteractionEditReplyOptions, User, time, userMention } from 'discord.js';
 import schedule from 'node-schedule';
 import { dateToDbString, roundToDecimalPlaces, timeInMS } from '../../util/util';
-import { CringePointsUpdate, getUserCringePoints, houseUserTransfer, updateCringePoints } from '../../sql/tables/cringe_points';
+import { CringePointsUpdate, getUserCringePoints } from '../../sql/tables/cringe_points';
 import { deleteStolenGood, deleteUserStolenGoods, getStolenGoods, insertStolenGood } from '../../sql/tables/stolen_goods';
 import { nanoid } from 'nanoid';
 import { emptyEmbedFieldInline } from '../../util/discordUtil';
-import { ProfitType, ProfitsUpdate, updateProfits } from '../../sql/tables/profits';
+import { ProfitType, ProfitsUpdate } from '../../sql/tables/profits';
 import EventEmitter from 'events';
 import TypedEmitter from 'typed-emitter';
 import { emptyUserUpgrades, userUpgrades } from '../../upgrades/upgradeManager';
 import { upgrades } from '../../upgrades/upgrades';
 import { isDatabaseAvailable } from '../../sql/database-availability';
+import { getHouseTransferPointUpdates, updatePointsAndProfits } from '../../sql/points-and-profits';
 
 type StealEvents = {
     steal: (user: User, amount: number, client: Client, channelId: string) => Promise<void>
@@ -66,6 +67,7 @@ async function forfeitStolenGoods(stealer: User, victimUsername: string, extraPc
         const extraPcModifier = upgrades.paybackReduction.levels[(userUpgrades[stealer.id] ?? emptyUserUpgrades).paybackReduction];
         extraPc = Math.max(extraPc - extraPcModifier, 0);
 
+        const pointUpdates: CringePointsUpdate[] = [];
         const profitUpdates: ProfitsUpdate[] = [];
         let pointsForfeitTotal = 0;
         const victims = [];
@@ -73,10 +75,9 @@ async function forfeitStolenGoods(stealer: User, victimUsername: string, extraPc
         const times = [];
         
         if (!house) {
-            const updates: CringePointsUpdate[] = [];
             for (const {victimId, points, time} of userStolenGoods.values()) {
                 const pointsExtraPc = Math.round(points * extraPc);
-                updates.push(
+                pointUpdates.push(
                     {userId: victimId, points: points + pointsExtraPc},
                     {userId: stealer.id, points: -(points + pointsExtraPc)}
                 );
@@ -89,22 +90,22 @@ async function forfeitStolenGoods(stealer: User, victimUsername: string, extraPc
                 pointsForfeit.push(`${points.toLocaleString()} (+${pointsExtraPc.toLocaleString()})`);
                 times.push(time);
             }
-            await updateCringePoints(updates);
         }
         else {
-            const updates: CringePointsUpdate[] = [];
             for (const {victimId, points, time} of userStolenGoods.values()) {
-                updates.push({userId: stealer.id, points: -points});
+                pointUpdates.push({userId: stealer.id, points: -points});
                 profitUpdates.push({userId: stealer.id, type: ProfitType.Steal, profit: -points});
                 victims.push(userMention(victimId));
                 pointsForfeitTotal += points;
                 pointsForfeit.push(`${points.toLocaleString()}`);
                 times.push(time);
             }
-            await houseUserTransfer(updates);
         }
-        
-        await updateProfits(profitUpdates);
+
+        await updatePointsAndProfits(
+            house ? getHouseTransferPointUpdates(pointUpdates) : pointUpdates,
+            profitUpdates,
+        );
         userStolenGoods.clear();
         const embed = new EmbedBuilder()
             .setAuthor({name: `${stealer.username} steal from ${victimUsername} FAILED`, iconURL: stealer.displayAvatarURL()})
@@ -165,16 +166,16 @@ async function newSteal(stealer: User, victimId: string, victimUsername: string,
     const time = Date.now() + stolenTime;
     const stolenGoodId = nanoid();
     addStolenGood(stolenGoodId, stealer.id, victimId, amount, time);
-    await Promise.all([
-        updateCringePoints([
+    await updatePointsAndProfits(
+        [
             {userId: stealer.id, points: amount},
             {userId: victimId, points: -amount}
-        ]),
-        updateProfits([
+        ],
+        [
             {userId: stealer.id, type: ProfitType.Steal, profit: amount},
             {userId: victimId, type: ProfitType.Steal, profit: -amount},
-        ])
-    ]);
+        ],
+    );
     
     let reply: InteractionEditReplyOptions;
     const stealChanceStr = `${roundToDecimalPlaces(stealChance*100, 1)}%`;

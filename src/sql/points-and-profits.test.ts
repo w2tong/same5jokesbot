@@ -1,6 +1,6 @@
 import oracledb from 'oracledb';
 import { markDatabaseAvailable } from './database-availability';
-import { updatePointsAndProfits } from './points-and-profits';
+import { getHouseTransferPointUpdates, updatePointsAndProfits } from './points-and-profits';
 import { ProfitType } from './tables/profits';
 
 const connection = {
@@ -10,6 +10,21 @@ const connection = {
     close: jest.fn(),
 };
 const getConnection = jest.spyOn(oracledb, 'getConnection') as jest.MockedFunction<typeof oracledb.getConnection>;
+
+test('creates balanced point updates for house transfers', () => {
+    expect(getHouseTransferPointUpdates(
+        [{userId: 'player-id', points: 400}],
+        'house-id',
+    )).toEqual([
+        {userId: 'player-id', points: 400},
+        {userId: 'house-id', points: -400},
+    ]);
+
+    expect(getHouseTransferPointUpdates(
+        [{userId: 'player-id', points: 400}],
+        undefined,
+    )).toEqual([]);
+});
 
 beforeEach(() => {
     jest.clearAllMocks();

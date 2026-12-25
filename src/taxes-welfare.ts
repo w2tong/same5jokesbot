@@ -1,9 +1,10 @@
 import { Client, EmbedBuilder, MessageCreateOptions, time, userMention } from 'discord.js';
 import schedule from 'node-schedule';
-import { CringePointsUpdate, getAllUserCringePoints, houseUserTransfer } from './sql/tables/cringe_points';
+import { CringePointsUpdate, getAllUserCringePoints } from './sql/tables/cringe_points';
 import { MessageEmbedLimit, UsersPerEmbed, emptyEmbedFieldInline, fetchChannel } from './util/discordUtil';
-import { ProfitType, ProfitsUpdate, updateProfits } from './sql/tables/profits';
+import { ProfitType, ProfitsUpdate } from './sql/tables/profits';
 import { isDatabaseAvailable } from './sql/database-availability';
+import { getHouseTransferPointUpdates, updatePointsAndProfits } from './sql/points-and-profits';
 
 const dailyTaxBracket: { [key: number]: number; } = {
     0: 0,
@@ -140,8 +141,7 @@ function scheduleDailyTaxWelfareCronJob(client: Client) {
             taxesTotal += tax;
         }
         // Update user points and profits with taxes
-        await houseUserTransfer(taxUpdates);
-        void updateProfits(taxProfitUpdates).catch(console.error);
+        await updatePointsAndProfits(getHouseTransferPointUpdates(taxUpdates), taxProfitUpdates);
 
         // Send tax embed message
         if (process.env.CASINO_CHANNEL_ID) {
@@ -185,8 +185,7 @@ function scheduleDailyTaxWelfareCronJob(client: Client) {
             welfareNewBalances.push(`${(POINTS + welfare).toLocaleString()}`);
         }
         // Update user points and profits with welfare
-        await houseUserTransfer(welfareUpdates);
-        void updateProfits(welfareProfitUpdates).catch(console.error);
+        await updatePointsAndProfits(getHouseTransferPointUpdates(welfareUpdates), welfareProfitUpdates);
 
         // Send welfare embed message
         if (process.env.CASINO_CHANNEL_ID) {

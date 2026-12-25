@@ -24,18 +24,31 @@ MERGE INTO profits dest
         VALUES( src.user_id, src.type, src.winnings, src.losses )
 `;
 
+function getHouseTransferPointUpdates(
+    updates: CringePointsUpdate[],
+    houseUserId = process.env.CLIENT_ID,
+): CringePointsUpdate[] {
+    if (!houseUserId) return [];
+    return updates.flatMap(({ userId, points }) => [
+        { userId, points },
+        { userId: houseUserId, points: -points },
+    ]);
+}
+
 async function updatePointsAndProfits(
     pointUpdates: CringePointsUpdate[],
     profitUpdates: ProfitsUpdate[],
 ): Promise<void> {
+    const applicableProfitUpdates = profitUpdates.filter(({ profit }) => profit !== 0);
+    if (pointUpdates.length === 0 && applicableProfitUpdates.length === 0) return;
+
     const connection = await getDatabaseConnection();
 
     try {
         for (const { userId, points } of pointUpdates) {
             await connection.execute(updatePointsQuery, { userId, points }, { autoCommit: false });
         }
-        for (const { userId, type, profit } of profitUpdates) {
-            if (profit === 0) continue;
+        for (const { userId, type, profit } of applicableProfitUpdates) {
             await connection.execute(updateProfitsQuery, {
                 userId,
                 type,
@@ -56,4 +69,4 @@ async function updatePointsAndProfits(
     }
 }
 
-export { updatePointsAndProfits };
+export { getHouseTransferPointUpdates, updatePointsAndProfits };

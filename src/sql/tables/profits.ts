@@ -164,39 +164,10 @@ async function getTopProfits(type?: ProfitType): Promise<ProfitsUser[]> {
     }
 }
 
-const updateQuery = `
-MERGE INTO profits dest
-    USING( SELECT :userId AS user_id, :type AS type, :winnings AS winnings, :losses AS losses FROM dual) src
-        ON( dest.user_id = src.user_id AND dest.type = src.type )
-    WHEN MATCHED THEN
-        UPDATE SET winnings = dest.winnings + src.winnings, losses = dest.losses + src.losses
-    WHEN NOT MATCHED THEN
-        INSERT( user_id, type, winnings, losses ) 
-        VALUES( src.user_id, src.type, src.winnings, src.losses )
-`;
-
 interface ProfitsUpdate {
     userId: string;
     type: ProfitType;
     profit: number;
 }
-async function updateProfits(arr: ProfitsUpdate[]) {
-    try {
-        const connection = await getDatabaseConnection();
-        for (const {userId, type, profit} of arr) {
-            if (profit > 0) {
-                await connection.execute(updateQuery, {userId, type, winnings: profit, losses: 0});
-            }
-            else if (profit < 0) {
-                await connection.execute(updateQuery, {userId, type, winnings: 0, losses: -profit});
-            }
-            
-        }
-        await connection.close();
-    }
-    catch (err) {
-        throw new Error(`updateProfits: ${err}`);
-    }
-}
 
-export { createTableProfits, updateTableProfits, getUserTypeProfits, getUserAllProfits, getTotalProfits, getTopProfits, updateProfits, ProfitType, ProfitsUpdate };
+export { createTableProfits, updateTableProfits, getUserTypeProfits, getUserAllProfits, getTotalProfits, getTopProfits, ProfitType, ProfitsUpdate };

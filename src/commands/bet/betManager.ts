@@ -1,7 +1,8 @@
 import { Client, EmbedBuilder, InteractionEditReplyOptions, TextChannel, bold, time, userMention } from 'discord.js';
 import { emptyEmbedFieldInline, fetchChannel, fetchMessage } from '../../util/discordUtil';
-import { updateCringePoints, CringePointsUpdate } from '../../sql/tables/cringe_points';
-import { ProfitType, ProfitsUpdate, updateProfits } from '../../sql/tables/profits';
+import { CringePointsUpdate } from '../../sql/tables/cringe_points';
+import { ProfitType, ProfitsUpdate } from '../../sql/tables/profits';
+import { updatePointsAndProfits } from '../../sql/points-and-profits';
 
 const enum BetResult {
     Yes = 'YES',
@@ -90,8 +91,7 @@ async function resolveBet(userId: string, result: BetResult, client: Client): Pr
                 betProfitsUpdates.push({userId, type: ProfitType.Bet, profit: -points});
             }
         }
-        await updateCringePoints(cringePointUpdates);
-        void updateProfits(betProfitsUpdates);
+        await updatePointsAndProfits(cringePointUpdates, betProfitsUpdates);
         delete betManager[userId];
         
         await Promise.all([...yesBettersList, ...noBettersList]);

@@ -1,6 +1,7 @@
 import { ChatInputCommandInteraction, Client, EmbedBuilder, SlashCommandBuilder, User, bold } from 'discord.js';
-import { getUserCringePoints, houseUserTransfer } from '../../sql/tables/cringe_points';
-import { ProfitType, updateProfits } from '../../sql/tables/profits';
+import { getUserCringePoints } from '../../sql/tables/cringe_points';
+import { ProfitType } from '../../sql/tables/profits';
+import { getHouseTransferPointUpdates, updatePointsAndProfits } from '../../sql/points-and-profits';
 import { emptyEmbedFieldInline } from '../../util/discordUtil';
 import { joinVoicePlayAudio } from '../../voice';
 import audio from '../../util/audioFileMap';
@@ -58,7 +59,6 @@ async function execute(interaction: ChatInputCommandInteraction) {
         if (profit >= 1000 && ((pointsBet / balance) >= 0.1 || chance === 10 || chance === 1)) {
             joinVoicePlayAudio(interaction, audio.winnerGagnant);
         }
-        await updateProfits([{userId: user.id, type: ProfitType.Gamble, profit}]);
     }
     else {
         title += 'LOST';
@@ -68,9 +68,11 @@ async function execute(interaction: ChatInputCommandInteraction) {
         if (newBalance <= 0) {
             joinVoicePlayAudio(interaction, audio.clownMusic);
         }
-        await updateProfits([{userId: user.id, type: ProfitType.Gamble, profit: -pointsBet}]);
     }
-    await houseUserTransfer([{userId: user.id, points: profit}]);
+    await updatePointsAndProfits(
+        getHouseTransferPointUpdates([{userId: user.id, points: profit}]),
+        [{userId: user.id, type: ProfitType.Gamble, profit}],
+    );
     gambleEmitter.emit('end', user, pointsBet, profit, interaction.client, interaction.channelId);
 
     const embed = new EmbedBuilder()

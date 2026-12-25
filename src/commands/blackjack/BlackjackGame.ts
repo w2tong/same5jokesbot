@@ -3,11 +3,11 @@ import { Value } from '../../cards/Card';
 import Deck from '../../cards/Deck';
 import Hand from '../../cards/Hand';
 import { emptyEmbedField, emptyEmbedFieldInline } from '../../util/discordUtil';
-import { houseUserTransfer } from '../../sql/tables/cringe_points';
 import { timeInMS } from '../../util/util';
 import EventEmitter from 'events';
 import TypedEmitter from 'typed-emitter';
-import { ProfitType, updateProfits } from '../../sql/tables/profits';
+import { ProfitType } from '../../sql/tables/profits';
+import { getHouseTransferPointUpdates, updatePointsAndProfits } from '../../sql/points-and-profits';
 
 type BlackjackEvents = {
     end: (user: User, wager: number, profit: number, client: Client, channelId: string) => Promise<void>
@@ -107,10 +107,10 @@ class BlackjackGame {
             profit = -this.wager;
         }
         if (profit !== 0) {
-            await Promise.all([
-                houseUserTransfer([{userId: this.user.id, points: profit}]), 
-                updateProfits([{userId: this.user.id, type: ProfitType.Blackjack, profit}])
-            ]);
+            await updatePointsAndProfits(
+                getHouseTransferPointUpdates([{userId: this.user.id, points: profit}]),
+                [{userId: this.user.id, type: ProfitType.Blackjack, profit}],
+            );
         }
         
         this.result = result;

@@ -1,10 +1,11 @@
 import { ChannelType, Client } from 'discord.js';
 import schedule from 'node-schedule';
-import { updateCringePoints, CringePointsUpdate } from './sql/tables/cringe_points';
+import { CringePointsUpdate } from './sql/tables/cringe_points';
 import { TimeInVoiceUpdate, updateTimeInVoice } from './sql/tables/time_in_voice';
 import { insertUserPairs, updateTimeInVoiceTogether, TimeInVoiceTogetherUpdate, PairInsert } from './sql/tables/time_in_voice-together';
-import { ProfitType, ProfitsUpdate, updateProfits } from './sql/tables/profits';
+import { ProfitType, ProfitsUpdate } from './sql/tables/profits';
 import { isDatabaseAvailable } from './sql/database-availability';
+import { updatePointsAndProfits } from './sql/points-and-profits';
 
 const pointMultiplier = 2;
 const userJoinTime: {[key:string]: {channelId: string, guildId: string, time: number, pointMultiplier: number}} = {};
@@ -134,7 +135,7 @@ function scheduleUpdateCringePointsCronJob(client: Client) {
             cringePointUpdates.push({userId: id, points});
             profitUpdates.push({userId: id, type: ProfitType.Income, profit: points});
         }
-        await Promise.all([updateCringePoints(cringePointUpdates), updateProfits(profitUpdates)]);
+        await updatePointsAndProfits(cringePointUpdates, profitUpdates);
     });
 }
 

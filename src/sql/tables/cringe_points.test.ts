@@ -5,7 +5,6 @@ import {
     getTopCringePoints,
     getUserAvgCringePoints,
     getUserCringePoints,
-    houseUserTransfer,
     updateCringePoints,
 } from './cringe_points';
 
@@ -16,7 +15,6 @@ const connection = {
     close: jest.fn(),
 };
 const getConnection = jest.spyOn(oracledb, 'getConnection') as jest.MockedFunction<typeof oracledb.getConnection>;
-const originalClientId = process.env.CLIENT_ID;
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -26,14 +24,6 @@ beforeEach(() => {
     connection.rollback.mockResolvedValue(undefined);
     connection.close.mockResolvedValue(undefined);
     getConnection.mockImplementation(() => connection as unknown as oracledb.Connection);
-});
-
-afterEach(() => {
-    if (originalClientId === undefined) {
-        process.env.CLIENT_ID = '';
-    } else {
-        process.env.CLIENT_ID = originalClientId;
-    }
 });
 
 describe('updateCringePoints', () => {
@@ -150,35 +140,5 @@ describe('cringe point queries', () => {
         connection.execute.mockResolvedValue({ rows: [] });
 
         await expect(getUserAvgCringePoints()).resolves.toBeNull();
-    });
-});
-
-describe('houseUserTransfer', () => {
-    test('applies equal and opposite point updates to the user and house', async () => {
-        process.env.CLIENT_ID = 'house-id';
-
-        await houseUserTransfer([{ userId: 'user-1', points: 250 }]);
-
-        expect(connection.execute).toHaveBeenNthCalledWith(
-            1,
-            expect.any(String),
-            { userId: 'user-1', points: 250 },
-            { autoCommit: false },
-        );
-        expect(connection.execute).toHaveBeenNthCalledWith(
-            2,
-            expect.any(String),
-            { userId: 'house-id', points: -250 },
-            { autoCommit: false },
-        );
-        expect(connection.commit).toHaveBeenCalledTimes(1);
-    });
-
-    test('does nothing when the house user is not configured', async () => {
-        process.env.CLIENT_ID = '';
-
-        await houseUserTransfer([{ userId: 'user-1', points: 250 }]);
-
-        expect(getConnection).not.toHaveBeenCalled();
     });
 });
