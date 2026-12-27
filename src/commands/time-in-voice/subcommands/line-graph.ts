@@ -1,73 +1,7 @@
-import { ChartConfiguration } from 'chart.js';
 import { AttachmentBuilder, ChatInputCommandInteraction, SlashCommandSubcommandBuilder } from 'discord.js';
 import { getUserLast30DaysTimeInVoice } from '../../../sql/tables/time_in_voice';
-import { createMediumChartBuffer } from '../../../util/chart';
+import { createLineChartConfiguration, createMediumChartBuffer } from '../../../util/chart';
 import { timeInMS } from '../../../util/util';
-
-function createChartConfiguration(username: string, days: string[], times: number[]): ChartConfiguration {
-    return {
-        type: 'line',
-        data: {
-            labels: days,
-            datasets: [{
-                data: times,
-                borderColor: 'rgb(75, 144, 192)',
-                backgroundColor: 'black',
-                tension: 0.1
-            }]
-        },
-        options: {
-            scales: {
-                x: {
-                    title: {
-                        display: true,
-                        text: 'Date',
-                        font: {
-                            size: 18
-                        }
-                    }
-                },
-                y: {
-                    title: {
-                        display: true,
-                        text: 'Hours',
-                        font: {
-                            size: 18
-                        }
-                    },
-                    min: 0
-                }
-            },
-            plugins: {
-                title: {
-                    display: true,
-                    text: `${username}'s Time Spent in Voice in Last 30 Days`,
-                    font: {
-                        size: 24
-                    }
-                },
-                legend: {
-                    display: false
-                },
-                autocolors: {
-                    enabled: false
-                },
-                datalabels: {
-                    align: 'end',
-                    anchor: 'end',
-                    backgroundColor: 'rgb(75, 144, 192)',
-                    borderRadius: 4,
-                    color: 'white',
-                    font: {
-                        weight: 'bold'
-                    },
-                    formatter: (value: number) => value.toFixed(1),
-                    padding: 4
-                }
-            }
-        }
-    };
-}
 
 async function execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) return;
@@ -93,7 +27,13 @@ async function execute(interaction: ChatInputCommandInteraction) {
             }
             days.push(`${currDay.getMonth()+1}/${currDay.getDate()}`);
         }
-        const config = createChartConfiguration(user.username, days, times);
+        const config = createLineChartConfiguration({
+            title: `${user.username}'s Time Spent in Voice in Last 30 Days`,
+            xAxisTitle: 'Date',
+            yAxisTitle: 'Hours',
+            labels: days,
+            values: times,
+        });
         const file = new AttachmentBuilder(await createMediumChartBuffer(config)).setName(`${name}-${user.username}-${new Date().toISOString()}.png`);
         void interaction.editReply({files: [file]});
     }

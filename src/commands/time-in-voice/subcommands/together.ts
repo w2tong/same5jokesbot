@@ -1,74 +1,8 @@
-import { ChartConfiguration } from 'chart.js';
 import { AttachmentBuilder, ChatInputCommandInteraction, SlashCommandSubcommandBuilder } from 'discord.js';
-import { createMediumChartBuffer } from '../../../util/chart';
+import { createBarChartConfiguration, createMediumChartBuffer } from '../../../util/chart';
 import { getTimeInVoiceTogether } from '../../../sql/tables/time_in_voice-together';
 import { fetchUser } from '../../../util/discordUtil';
 import { timeInMS } from '../../../util/util';
-
-function createChartConfiguration(username: string, users: string[], times: number[]): ChartConfiguration {
-    return {
-        type: 'bar',
-        data: {
-            labels: users,
-            datasets: [{
-                data: times
-            }]
-        },
-        options: {
-            indexAxis: 'y',
-            scales: {
-                x: {
-                    title: {
-                        display: true,
-                        text: 'Hours',
-                        font: {
-                            size: 18
-                        }
-                    }
-                },
-                y: {
-                    title: {
-                        display: true,
-                        text: 'Users',
-                        font: {
-                            size: 18
-                        }
-                    }
-                }
-            },
-            plugins: {
-                title: {
-                    display: true,
-                    text: `${username}'s Time In Voice Together`,
-                    font: {
-                        size: 24
-                    }
-                },
-                legend: {
-                    display: false
-                },
-                autocolors: {
-                    mode: 'data'
-                },
-                datalabels: {
-                    align: 'end',
-                    anchor: 'end',
-                    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-                    // @ts-ignore
-                    backgroundColor: context => context.dataset.borderColor,
-                    borderRadius: 4,
-                    color: 'white',
-                    font: {
-                        size: 16,
-                        weight: 'bold'
-                    },
-                    formatter: (value: number) => value.toFixed(1),
-                    padding: 4
-                }
-            }
-        }
-    };
-}
 
 async function execute(interaction: ChatInputCommandInteraction) {
     await interaction.deferReply();
@@ -82,8 +16,17 @@ async function execute(interaction: ChatInputCommandInteraction) {
             times.push(MILLISECONDS / timeInMS.hour);
         }
         users = (await Promise.all(users)).map(user => user.username);
-        const config = createChartConfiguration(user.username, users, times);
-        const buffer = await createMediumChartBuffer(config);
+        const config = createBarChartConfiguration({
+            title: `${user.username}'s Time In Voice Together`,
+            xAxisTitle: 'Hours',
+            yAxisTitle: 'Users',
+            labels: users,
+            values: times,
+            dataLabelDisplay: true,
+            dataLabelFormatter: value => value.toFixed(1),
+        });
+        const chartHeight = Math.max(900, users.length * 30 + 160);
+        const buffer = await createMediumChartBuffer(config, chartHeight);
         const file = new AttachmentBuilder(buffer).setName(`${name}-${user.username}-${new Date().toISOString()}.png`);
         void interaction.editReply({files: [file]});
     }
