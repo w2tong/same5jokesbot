@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-    const betIds = ['creator', 'invalid', 'yes-result', 'no-result', 'delete', 'end'];
+    const betIds = ['creator', 'invalid', 'yes-result', 'no-result', 'delete', 'end', 'state', 'getters', 'embed'];
     await Promise.all(betIds.map(async userId => {
         await deleteBet(userId, client);
     }));
@@ -93,6 +93,57 @@ test('endBet edits the message and ends betting', async () => {
     const editOptions = messageEditMock.mock.calls[0][0];
     expect(editOptions.components).toEqual([]);
     expect(editOptions.embeds).toHaveLength(1);
+});
+
+test('deleteBet and endBet return false when there is no active bet', async () => {
+    await expect(deleteBet('missing-delete', client)).resolves.toBe(false);
+    await expect(endBet('missing-end', client)).resolves.toBe(false);
+
+    expect(fetchChannelMock).not.toHaveBeenCalled();
+    expect(fetchMessageMock).not.toHaveBeenCalled();
+});
+
+test('tracks deleted state and unknown users have no points bet', () => {
+    const bet = createBet('State test', 'state', Date.now() + 60_000, 'channel-id', 'message-id');
+
+    expect(bet?.isDeleted()).toBe(false);
+    expect(bet?.getUserPointsBet('unknown-user')).toBe(0);
+
+    bet?.delete();
+
+    expect(bet?.isDeleted()).toBe(true);
+    expect(bet?.isEnded()).toBe(true);
+});
+
+test('covers Bet state getters and repeated Yes bets', () => {
+    const bet = createBet('State getters', 'getters', Date.now() + 60_000, 'channel-id', 'message-id');
+
+    bet?.addYesBetter('yes-user', 100);
+    bet?.addYesBetter('yes-user', 25);
+    bet?.addNoBetter('no-user', 75);
+
+    expect(bet?.isYesBetter('yes-user')).toBe(true);
+    expect(bet?.isYesBetter('unknown-user')).toBe(false);
+    expect(bet?.isNoBetter('no-user')).toBe(true);
+    expect(bet?.isNoBetter('unknown-user')).toBe(false);
+    expect(bet?.getYesBetters()).toEqual({ 'yes-user': 125 });
+    expect(bet?.getNoBetters()).toEqual({ 'no-user': 75 });
+    expect(bet?.getYesTotal()).toBe(125);
+    expect(bet?.getNoTotal()).toBe(75);
+    expect(bet?.getUserPointsBet('yes-user')).toBe(125);
+    expect(bet?.getName()).toBe('State getters');
+    expect(bet?.isValid()).toBe(true);
+});
+
+test('creates active and deleted bet embeds', () => {
+    const bet = createBet('Embed test', 'embed', Date.now() + 60_000, 'channel-id', 'message-id');
+    bet?.addYesBetter('yes-user', 100);
+    bet?.addNoBetter('no-user', 50);
+
+    expect(bet?.createBetEmbed()).toBeDefined();
+
+    bet?.delete();
+    expect(bet?.createBetEmbed()).toBeDefined();
 });
 
 test('returns an invalid-bet result without updating points', async () => {
