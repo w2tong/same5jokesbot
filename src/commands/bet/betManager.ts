@@ -199,7 +199,7 @@ class Bet {
     }
 
     addNoBetter(userId: string, points: number): void {
-        if (this.noBetters[userId]) this.yesBetters[userId] += points;
+        if (this.noBetters[userId]) this.noBetters[userId] += points;
         else this.noBetters[userId] = points;
         this.noTotal += points;
     }
