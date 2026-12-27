@@ -5,6 +5,7 @@ import {
     isDatabaseUnavailableError,
     markDatabaseUnavailable,
 } from '../sql/database-availability';
+import { replyEphemeral } from '../util/discordUtil';
 
 const databaseIndependentCommands = new Set([
     'play',
@@ -50,7 +51,7 @@ async function replyToCommandError(interaction: ChatInputCommandInteraction, con
         } else if (interaction.replied) {
             await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
         } else {
-            await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+            await replyEphemeral(interaction, content);
         }
     } catch (replyError) {
         console.error('Failed to reply to command error:', replyError);

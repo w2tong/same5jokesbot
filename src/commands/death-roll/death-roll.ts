@@ -1,6 +1,7 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, MessageFlags, SlashCommandBuilder, userMention } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, SlashCommandBuilder, userMention } from 'discord.js';
 import { DeathRoll } from './DeathRoll';
 import { getUserCringePoints } from '../../sql/tables/cringe_points';
+import { replyEphemeral } from '../../util/discordUtil';
 
 const houseMaxWager = 25_000;
 
@@ -66,10 +67,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
     const rollButtonFilter = async (i: ButtonInteraction) => {
         if (user.id !== i.user.id && opponent.id !== i.user.id) {
-            await i.reply({
-                content: 'You are not in this death roll.',
-                flags: MessageFlags.Ephemeral
-            });
+            await replyEphemeral(i, 'You are not in this death roll.');
             return false;
         }
         return true;
@@ -85,7 +83,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
                 await buttonInteraction.update({ embeds: [deathRoll.createEmbed()] });
             }
             else {
-                await buttonInteraction.reply({ content: 'It is not your turn.', flags: MessageFlags.Ephemeral });
+                await replyEphemeral(buttonInteraction, 'It is not your turn.');
             }
         }
     };
