@@ -1,6 +1,7 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, SlashCommandBuilder } from 'discord.js';
 import BlackjackGame, { PlayerOption, PlayerOptions, maxDecks, maxWager } from './BlackjackGame';
 import { getUserCringePoints } from '../../sql/tables/cringe_points';
+import { replyEphemeral } from '../../util/discordUtil';
 
 async function execute(interaction: ChatInputCommandInteraction) {
     const reply = await interaction.deferReply();
@@ -55,10 +56,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
     const buttonFilter = async (i: ButtonInteraction) => {
         if (user.id !== i.user.id) {
-            await i.reply({
-                content: 'You are not in this blackjack game.',
-                flags: MessageFlags.Ephemeral
-            });
+            await replyEphemeral(i, 'You are not in this blackjack game.');
             return false;
         }
         return true;
@@ -77,7 +75,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
             if (blackjack.isEnded()) buttonCollector.stop();
         }
         else {
-            await buttonInteraction.reply({ content: input.msg ?? 'That action is invalid.', flags: MessageFlags.Ephemeral });
+            await replyEphemeral(buttonInteraction, input.msg ?? 'That action is invalid.');
         }
     };
     buttonCollector.on('collect', buttonInteraction => {

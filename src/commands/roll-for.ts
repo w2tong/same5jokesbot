@@ -1,6 +1,7 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, EmbedBuilder, MessageFlags, SlashCommandBuilder, time, userMention } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, ComponentType, EmbedBuilder, SlashCommandBuilder, time, userMention } from 'discord.js';
 import roll from '../util/roll';
 import { timeInMS } from '../util/util';
+import { replyEphemeral } from '../util/discordUtil';
 
 async function execute(interaction: ChatInputCommandInteraction) {
     const purpose = interaction.options.getString('purpose', true);
@@ -83,7 +84,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
 
     const handleRoll = async (buttonInteraction: ButtonInteraction) => {
         if (rolls.has(buttonInteraction.user.id)) {
-            await buttonInteraction.reply({ content: 'You have already rolled.', flags: MessageFlags.Ephemeral });
+            await replyEphemeral(buttonInteraction, 'You have already rolled.');
             return;
         }
 
@@ -93,10 +94,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
         const nextHighestRoll = highestRoll === undefined || newRoll > highestRoll ? newRoll : highestRoll;
         const updatedEmbed = createEmbed(nextRolls, nextHighestRoll);
         if (!updatedEmbed) {
-            await buttonInteraction.reply({
-                content: 'The results have reached the embed display limit, so no additional rolls can be recorded.',
-                flags: MessageFlags.Ephemeral
-            });
+            await replyEphemeral(buttonInteraction, 'The results have reached the embed display limit, so no additional rolls can be recorded.');
             return;
         }
 

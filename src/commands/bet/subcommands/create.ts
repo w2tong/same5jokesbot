@@ -1,8 +1,9 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChatInputCommandInteraction, ComponentType, MessageFlags, ModalActionRowComponentBuilder, ModalBuilder, SlashCommandSubcommandBuilder, TextInputBuilder, TextInputStyle, bold, userMention } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChatInputCommandInteraction, ComponentType, ModalActionRowComponentBuilder, ModalBuilder, SlashCommandSubcommandBuilder, TextInputBuilder, TextInputStyle, bold, userMention } from 'discord.js';
 import { nanoid } from 'nanoid';
 import { timeInMS } from '../../../util/util';
 import { createBet, deleteBet, endBet } from '../betManager';
 import { getUserCringePoints } from '../../../sql/tables/cringe_points';
+import { replyEphemeral } from '../../../util/discordUtil';
 
 async function execute(interaction: ChatInputCommandInteraction) {
     await interaction.deferReply();
@@ -43,7 +44,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
         void (async () => {
             if (buttonInteraction.customId === yesButtonCustomId && bet.isNoBetter(buttonInteraction.user.id) ||
                 buttonInteraction.customId === noButtonCustomId && bet.isYesBetter(buttonInteraction.user.id)) {
-                await buttonInteraction.reply({ content: 'You cannot vote both Yes and No.', flags: MessageFlags.Ephemeral });
+                await replyEphemeral(buttonInteraction, 'You cannot vote both Yes and No.');
                 return;
             }
 
@@ -65,27 +66,27 @@ async function execute(interaction: ChatInputCommandInteraction) {
                 const user = modalSubmitInteraction.user;
                 if (modalSubmitInteraction.customId !== modal.data.custom_id) return;
                 if (bet.isEnded()) {
-                    await modalSubmitInteraction.reply({ content: 'Error: The bet has ended.', flags: MessageFlags.Ephemeral });
+                    await replyEphemeral(modalSubmitInteraction, 'Error: The bet has ended.');
                     return;
                 }
                 const currBetPoints = parseInt(modalSubmitInteraction.fields.getTextInputValue('points'));
                 if (isNaN(currBetPoints)) {
-                    await modalSubmitInteraction.reply({ content: 'Error: Invalid input. Enter a number.', flags: MessageFlags.Ephemeral });
+                    await replyEphemeral(modalSubmitInteraction, 'Error: Invalid input. Enter a number.');
                     return;
                 }
                 if (currBetPoints <= 0) {
-                    await modalSubmitInteraction.reply({ content: 'Error: Invalid input. Enter a number greater than 0.', flags: MessageFlags.Ephemeral });
+                    await replyEphemeral(modalSubmitInteraction, 'Error: Invalid input. Enter a number greater than 0.');
                     return;
                 }
                 const pointsAvailable = await getUserCringePoints(user.id);
                 if (!pointsAvailable) {
-                    void modalSubmitInteraction.reply({ content: 'Error: Could not retrieve your current Cringe points.', flags: MessageFlags.Ephemeral });
+                    void replyEphemeral(modalSubmitInteraction, 'Error: Could not retrieve your current Cringe points.');
                     return;
                 }
                 const pointsBet = bet.getUserPointsBet(user.id);
                 const pointsLeft = pointsAvailable - pointsBet;
                 if (pointsLeft < currBetPoints) {
-                    await modalSubmitInteraction.reply({ content: `Error: You do not have enough Cringe points (${bold(pointsLeft.toLocaleString())} left).`, flags: MessageFlags.Ephemeral });
+                    await replyEphemeral(modalSubmitInteraction, `Error: You do not have enough Cringe points (${bold(pointsLeft.toLocaleString())} left).`);
                     return;
                 }
 

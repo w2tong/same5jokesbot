@@ -1,8 +1,9 @@
-import { ChatInputCommandInteraction, EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder, bold } from 'discord.js';
+import { ChatInputCommandInteraction, EmbedBuilder, SlashCommandSubcommandBuilder, bold } from 'discord.js';
 import { getUserCringePoints } from '../../../sql/tables/cringe_points';
 import { getDailyCoins } from '../../../sql/tables/daily_coins';
 import { buyDailyCoins } from '../../../sql/daily-coin-purchase';
 import { logError } from '../../../logger';
+import { replyEphemeral } from '../../../util/discordUtil';
 const CoinCost = 1_000_000;
 
 async function execute(interaction: ChatInputCommandInteraction) {
@@ -13,10 +14,7 @@ async function execute(interaction: ChatInputCommandInteraction) {
     const userCoinsTotal = await getDailyCoins(user.id) ?? 0;
     const cringePointsCost = CoinCost * amount;
     if (userCringePoints < cringePointsCost) {
-        await interaction.reply({
-            content: `You do not have enough points (Balance: ${bold(userCringePoints.toLocaleString())}).`,
-            flags: MessageFlags.Ephemeral
-        });
+        await replyEphemeral(interaction, `You do not have enough points (Balance: ${bold(userCringePoints.toLocaleString())}).`);
         return;
     }
 

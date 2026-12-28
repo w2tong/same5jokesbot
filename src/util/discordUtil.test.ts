@@ -1,4 +1,4 @@
-import { Client, MessageManager, User } from 'discord.js';
+import { ChatInputCommandInteraction, Client, MessageFlags, MessageManager, User } from 'discord.js';
 import {
     DayChoices,
     FieldValueCharLimit,
@@ -16,7 +16,8 @@ import {
     fetchUser,
     getBalanceStrings,
     header,
-    monthChoices
+    monthChoices,
+    replyEphemeral
 } from './discordUtil';
 
 describe('Discord utility constants', () => {
@@ -48,6 +49,20 @@ describe('Discord utility constants', () => {
             { name: 'Saturday', value: 6 },
             { name: 'Sunday', value: 7 }
         ]);
+    });
+});
+
+describe('Discord reply helpers', () => {
+    test('replyEphemeral replies with the ephemeral flag', async () => {
+        const reply = jest.fn().mockResolvedValue(undefined);
+        const interaction = { reply } as unknown as ChatInputCommandInteraction;
+
+        await replyEphemeral(interaction, 'Only you can see this.');
+
+        expect(reply).toHaveBeenCalledWith({
+            content: 'Only you can see this.',
+            flags: MessageFlags.Ephemeral,
+        });
     });
 });
 

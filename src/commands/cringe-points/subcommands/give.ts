@@ -1,41 +1,29 @@
-import { ChatInputCommandInteraction, EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder, bold } from 'discord.js';
+import { ChatInputCommandInteraction, EmbedBuilder, SlashCommandSubcommandBuilder, bold } from 'discord.js';
 import { getUserCringePoints, updateCringePoints } from '../../../sql/tables/cringe_points';
-import { emptyEmbedFieldInline } from '../../../util/discordUtil';
+import { emptyEmbedFieldInline, replyEphemeral } from '../../../util/discordUtil';
 
 async function execute(interaction: ChatInputCommandInteraction) {
     const giver = interaction.user;
     const recipient = interaction.options.getUser('user');
     const amount = interaction.options.getInteger('amount');
     if (!recipient || !amount) {
-        await interaction.reply({
-            content: 'Error getting input.',
-            flags: MessageFlags.Ephemeral
-        });
+        await replyEphemeral(interaction, 'Error getting input.');
         return;
     }
 
     if (giver.id === recipient.id) {
-        await interaction.reply({
-            content: 'You cannot give Cringe points to yourself.',
-            flags: MessageFlags.Ephemeral
-        });
+        await replyEphemeral(interaction, 'You cannot give Cringe points to yourself.');
         return;
     }
 
     if (recipient.bot && recipient.id !== process.env.CLIENT_ID) {
-        await interaction.reply({
-            content: 'You cannot give Cringe points to a bot (except this bot).',
-            flags: MessageFlags.Ephemeral
-        });
+        await replyEphemeral(interaction, 'You cannot give Cringe points to a bot (except this bot).');
         return;
     }
 
     const giverCringePoints = await getUserCringePoints(giver.id) ?? 0;
     if (amount > giverCringePoints) {
-        await interaction.reply({
-            content: `You do not have enough points (Balance: ${bold(giverCringePoints.toLocaleString())}).`,
-            flags: MessageFlags.Ephemeral
-        });
+        await replyEphemeral(interaction, `You do not have enough points (Balance: ${bold(giverCringePoints.toLocaleString())}).`);
         return;
     }
 

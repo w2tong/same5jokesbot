@@ -1,4 +1,4 @@
-import { Client, MessageManager, User, userMention } from 'discord.js';
+import { Client, MessageFlags, MessageManager, RepliableInteraction, User, userMention } from 'discord.js';
 
 const MessageEmbedLimit = 10;
 const UsersPerEmbed = 25;
@@ -78,4 +78,11 @@ function header(str: string, size: 1|2|3): string {
     return `${'#'.repeat(size)} ${str}`;
 }
 
-export {MessageEmbedLimit, UsersPerEmbed, FieldValueCharLimit, SelectMenuOptionLimit, emptyEmbedField, emptyEmbedFieldInline, monthChoices, DayChoices, fetchGuild, fetchChannel, fetchMessage, fetchUser, fetchGuildMember, createUserNumberedList, createDispersersList, getBalanceStrings, header};
+async function replyEphemeral(interaction: RepliableInteraction, content: string): Promise<void> {
+    await interaction.reply({
+        content,
+        flags: MessageFlags.Ephemeral
+    });
+}
+
+export {MessageEmbedLimit, UsersPerEmbed, FieldValueCharLimit, SelectMenuOptionLimit, emptyEmbedField, emptyEmbedFieldInline, monthChoices, DayChoices, fetchGuild, fetchChannel, fetchMessage, fetchUser, fetchGuildMember, createUserNumberedList, createDispersersList, getBalanceStrings, header, replyEphemeral};
