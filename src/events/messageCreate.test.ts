@@ -1,10 +1,11 @@
-import { ChannelType, Message } from 'discord.js';
+import { Message } from 'discord.js';
 import getTextResponse from '../regex-responses/text';
 import {
     isDatabaseAvailable,
     markDatabaseAvailable,
     markDatabaseUnavailable,
 } from '../sql/database-availability';
+import { createMockMessage } from '../tests/mockDiscord';
 import messageCreate from './messageCreate';
 
 jest.mock('../regex-responses/text', () => ({
@@ -14,19 +15,12 @@ jest.mock('../regex-responses/text', () => ({
 
 const getTextResponseMock = getTextResponse as jest.MockedFunction<typeof getTextResponse>;
 
-function createMessage(content: string) {
-    const channel = {
-        type: ChannelType.GuildText,
-        send: jest.fn().mockResolvedValue(undefined),
+function createMessage(content: string): Message & {
+    channel: ReturnType<typeof createMockMessage>['channel'];
+} {
+    return createMockMessage(content) as unknown as Message & {
+        channel: ReturnType<typeof createMockMessage>['channel'];
     };
-    return {
-        author: { bot: false, id: 'user-id', username: 'username' },
-        channel,
-        content,
-        guildId: 'guild-id',
-        member: null,
-        react: jest.fn().mockResolvedValue(undefined),
-    } as unknown as Message & { channel: typeof channel };
 }
 
 beforeEach(() => {

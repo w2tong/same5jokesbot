@@ -18,7 +18,7 @@ npm i
 ### Setting up [wit.ai](https://wit.ai/) for Voice Recognition
 1. Create a [wit.ai](https://wit.ai/) account by logging into Facebook. and create a new app. 
 2. Create a new app.
-3. Navigate to Manangement > Settings and copy the "Client Access Token" into your .env file.
+3. Navigate to Management > Settings and copy the "Server Access Token" into your .env file.
 
 ### .env File
 Place .env file in the root directory
@@ -32,7 +32,7 @@ BOT_TOKEN=Bot Token
 OWNER_USER_ID=your user id
 
 # Wit AI
-WITAI_KEY=Wit Ai Client Access Token
+WITAI_KEY=Wit.ai Server Access Token
 
 # Oracle DB
 ORACLEDB_USER=username
@@ -53,6 +53,8 @@ CASINO_CHANNEL_ID=casino channel id
 FAT_ROLE_ID=fat role id
 LOTTERY_ROLE_ID=lottery role id
 ```
+
+If `WITAI_KEY` is missing or malformed, the bot still starts, but voice recognition commands are disabled. Joining voice and playing audio remain available. If Wit.ai rejects the token, recognition is disabled until the bot restarts with a valid token.
 
 ## Deployment
 ### Run in dev

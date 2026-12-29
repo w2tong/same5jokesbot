@@ -9,6 +9,7 @@ import { replyEphemeral } from '../util/discordUtil';
 
 const databaseIndependentCommands = new Set([
     'play',
+    'join',
     'roll',
     'roll-for',
 ]);

@@ -1,10 +1,16 @@
 import { AutocompleteInteraction, ChatInputCommandInteraction, GuildMember, MessageFlags } from 'discord.js';
 import play from './play';
 import { joinVoicePlayAudio } from '../voice';
+import {
+    MockMemberShape,
+    createMockChatInputInteraction,
+    createMockGuildMember,
+} from '../tests/mockDiscord';
 
 jest.mock('discord.js', () => {
     const actual = jest.requireActual<typeof import('discord.js')>('discord.js');
     class GuildMemberMock {
+        id = '';
         voice: { channel: { id: string } | null } = { channel: { id: 'voice-channel-id' } };
     }
     return {
@@ -48,15 +54,11 @@ test('exposes expected slash command metadata', () => {
 });
 
 test('rejects an interaction outside a voice channel', async () => {
-    const reply = jest.fn().mockResolvedValue(undefined);
-    const interaction = {
-        member: {},
-        reply,
-    };
+    const interaction = createMockChatInputInteraction({ member: {} });
 
     await play.execute(interaction as unknown as ChatInputCommandInteraction);
 
-    expect(reply).toHaveBeenCalledWith({
+    expect(interaction.reply).toHaveBeenCalledWith({
         content: 'You are not in a voice channel.',
         flags: MessageFlags.Ephemeral,
     });
@@ -64,18 +66,13 @@ test('rejects an interaction outside a voice channel', async () => {
 });
 
 test('rejects a guild member with no voice channel', async () => {
-    const GuildMemberMock = GuildMember as unknown as new () => { voice: { channel: null } };
-    const member = new GuildMemberMock();
-    member.voice.channel = null;
-    const reply = jest.fn().mockResolvedValue(undefined);
-    const interaction = {
-        member,
-        reply,
-    };
+    const MemberConstructor = GuildMember as unknown as new () => MockMemberShape;
+    const member = createMockGuildMember(MemberConstructor, 'user-1', null);
+    const interaction = createMockChatInputInteraction({ member });
 
     await play.execute(interaction as unknown as ChatInputCommandInteraction);
 
-    expect(reply).toHaveBeenCalledWith({
+    expect(interaction.reply).toHaveBeenCalledWith({
         content: 'You are not in a voice channel.',
         flags: MessageFlags.Ephemeral,
     });
@@ -83,44 +80,30 @@ test('rejects a guild member with no voice channel', async () => {
 });
 
 test('reports success when audio playback starts', async () => {
-    const GuildMemberMock = GuildMember as unknown as new () => { voice: { channel: { id: string } } };
-    const member = new GuildMemberMock();
-    const reply = jest.fn().mockResolvedValue(undefined);
-    const interaction = {
-        member,
-        options: {
-            getString: jest.fn().mockReturnValue('bass_boom'),
-        },
-        reply,
-    };
+    const MemberConstructor = GuildMember as unknown as new () => MockMemberShape;
+    const member = createMockGuildMember(MemberConstructor);
+    const interaction = createMockChatInputInteraction({ member, audio: 'bass_boom' });
     joinVoicePlayAudioMock.mockReturnValue(true);
 
     await play.execute(interaction as unknown as ChatInputCommandInteraction);
 
     expect(interaction.options.getString).toHaveBeenCalledWith('audio', true);
     expect(joinVoicePlayAudioMock).toHaveBeenCalledWith(interaction, 'bass_boom');
-    expect(reply).toHaveBeenCalledWith({
+    expect(interaction.reply).toHaveBeenCalledWith({
         content: 'Playing bass_boom.',
         flags: MessageFlags.Ephemeral,
     });
 });
 
 test('reports failure when the audio file cannot be played', async () => {
-    const GuildMemberMock = GuildMember as unknown as new () => { voice: { channel: { id: string } } };
-    const member = new GuildMemberMock();
-    const reply = jest.fn().mockResolvedValue(undefined);
-    const interaction = {
-        member,
-        options: {
-            getString: jest.fn().mockReturnValue('missing_clip'),
-        },
-        reply,
-    };
+    const MemberConstructor = GuildMember as unknown as new () => MockMemberShape;
+    const member = createMockGuildMember(MemberConstructor);
+    const interaction = createMockChatInputInteraction({ member, audio: 'missing_clip' });
     joinVoicePlayAudioMock.mockReturnValue(false);
 
     await play.execute(interaction as unknown as ChatInputCommandInteraction);
 
-    expect(reply).toHaveBeenCalledWith({
+    expect(interaction.reply).toHaveBeenCalledWith({
         content: 'Could not find the audio file for missing_clip.',
         flags: MessageFlags.Ephemeral,
     });

@@ -4,9 +4,10 @@ import * as lotteryPurchase from '../../sql/lottery-purchase';
 import * as lotterySql from '../../sql/tables/lottery';
 import * as lotteryTicketSql from '../../sql/tables/lottery_ticket';
 import * as cringePointsSql from '../../sql/tables/cringe_points';
+import { createMockDiscordUser } from '../../tests/mockDiscord';
 import lotteryManager from './lotteryManager';
 
-const user = { id: 'user-id' } as unknown as User;
+const user = createMockDiscordUser('user-id') as unknown as User;
 const client = {} as unknown as Client;
 
 const getActiveLottery = jest.spyOn(lotterySql, 'getActiveLottery');

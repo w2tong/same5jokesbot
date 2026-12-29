@@ -3,6 +3,7 @@ import Card, { Value } from '../../cards/Card';
 import Deck from '../../cards/Deck';
 import { ProfitType } from '../../sql/tables/profits';
 import { getHouseTransferPointUpdates, updatePointsAndProfits } from '../../sql/points-and-profits';
+import { createMockDiscordUser } from '../../tests/mockDiscord';
 import BlackjackGame, { blackjackEmitter } from './BlackjackGame';
 
 jest.mock('../../sql/points-and-profits', () => ({
@@ -12,11 +13,7 @@ jest.mock('../../sql/points-and-profits', () => ({
 
 const getHouseTransferPointUpdatesMock = getHouseTransferPointUpdates as jest.MockedFunction<typeof getHouseTransferPointUpdates>;
 const updatePointsAndProfitsMock = updatePointsAndProfits as jest.MockedFunction<typeof updatePointsAndProfits>;
-const user = {
-    id: 'player-id',
-    username: 'Player',
-    displayAvatarURL: jest.fn().mockReturnValue('https://example.com/avatar.png'),
-} as unknown as User;
+const user = createMockDiscordUser('player-id', 'Player') as unknown as User;
 const client = {} as Client;
 
 function setDrawOrder(...values: Value[]) {
