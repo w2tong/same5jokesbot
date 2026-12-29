@@ -39,9 +39,7 @@ async function onReady() {
     console.log('Done fetching discord guilds.\n');
 
     console.log('Fetching discord members.');
-    const guildIds = [];
     for (const guild of client.guilds.cache.values()) {
-        guildIds.push(guild.id);
         await guild.members.fetch();
     }
     console.log('Done fetching discord members.\n');
@@ -144,10 +142,6 @@ client.once(Events.ClientReady, () => {
         process.exit(1);
     });
 });
-
-client.on(Events.GuildCreate, safe(async (guild) => {
-    await registerCommands(guild.id);
-}));
 
 process.on('exit', () => {
     console.log(`Exit code: ${exitCode}`);
