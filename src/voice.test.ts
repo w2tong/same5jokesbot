@@ -16,13 +16,26 @@ const mockListen = jest.fn<
     Promise<TranscriberData>,
     [unknown, string, unknown]
 >();
+const mockTranscriberInstance = {
+    enabled: true,
+    disabledMessage: undefined as string | undefined,
+    listen: mockListen,
+};
 const mockTranscriber = jest.fn().mockImplementation(() => ({
+    get enabled() {
+        return mockTranscriberInstance.enabled;
+    },
+    get disabledMessage() {
+        return mockTranscriberInstance.disabledMessage;
+    },
     listen: mockListen,
 }));
 
-jest.mock('discord-speech-to-text', () => ({
+const mockWitRateLimitError = class extends Error {};
+jest.mock('./util/transcriber', () => ({
     __esModule: true,
     default: mockTranscriber,
+    WitRateLimitError: mockWitRateLimitError,
 }));
 
 const mockExistsSync = jest.fn<boolean, [string]>(() => true);
@@ -105,6 +118,7 @@ jest.mock('./util/audioFileMap', () => ({
 import {
     disconnectVoice,
     isInGuildVoice,
+    joinVoiceCall,
     joinVoicePlayAudio,
 } from './voice';
 
@@ -137,6 +151,8 @@ beforeEach(() => {
     jest.runOnlyPendingTimers();
     jest.clearAllMocks();
     mockListen.mockReset();
+    mockTranscriberInstance.enabled = true;
+    mockTranscriberInstance.disabledMessage = undefined;
     mockGetAudioResponse.mockReset();
     mockGetAudioResponse.mockReturnValue('');
     mockIsDatabaseAvailable.mockReturnValue(true);
@@ -180,6 +196,41 @@ test('joins a guild voice channel and tracks the connection', () => {
     });
 });
 
+test('joins a voice channel without playing an audio clip', () => {
+    const { input } = setupGuild();
+    mockJoinVoiceChannel.mockClear();
+    mockCreateAudioResource.mockClear();
+
+    expect(joinVoiceCall(input as never)).toBe(true);
+
+    expect(mockJoinVoiceChannel).toHaveBeenCalledWith({
+        channelId: 'channel-1',
+        guildId: 'guild-1',
+        adapterCreator: 'adapter',
+        selfDeaf: false,
+    });
+    expect(mockCreateAudioResource).not.toHaveBeenCalled();
+});
+
+test('joins voice without enabling transcription when Wit.ai is disabled', () => {
+    mockTranscriberInstance.enabled = false;
+    const { connection, joined } = setupGuild();
+
+    expect(joined).toBe(true);
+    expect(isInGuildVoice('guild-1')).toBe(true);
+    expect(connection.receiver.speaking.listenerCount('start')).toBe(0);
+    expect(mockListen).not.toHaveBeenCalled();
+});
+
+test('does not join when the user is not in a voice channel', () => {
+    const { input } = setupGuild();
+    input.member.voice.channel = null;
+    mockJoinVoiceChannel.mockClear();
+
+    expect(joinVoiceCall(input as never)).toBe(false);
+    expect(mockJoinVoiceChannel).not.toHaveBeenCalled();
+});
+
 test('passes the voice receiver, user id, and Discord user to the transcriber', async () => {
     const { connection, input } = setupGuild('guild-1', 'user-1');
 
@@ -190,6 +241,19 @@ test('passes the voice receiver, user id, and Discord user to the transcriber', 
         'user-1',
         input.client.users.cache.get('user-1'),
     );
+});
+
+test('handles Wit.ai rate limits without reporting them as unexpected errors', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { connection } = setupGuild();
+    mockListen.mockRejectedValueOnce(new mockWitRateLimitError());
+
+    connection.receiver.speaking.emit('start', 'user-1');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
 });
 
 test('ignores bot users and unknown users', () => {

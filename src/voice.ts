@@ -3,9 +3,7 @@ import { AudioPlayer, AudioPlayerStatus, createAudioPlayer, createAudioResource,
 import { join } from 'node:path';
 import getAudioResponse from './regex-responses/audio';
 import { fetchChannel, fetchGuildMember } from './util/discordUtil';
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-//@ts-ignore
-import Transcriber from 'discord-speech-to-text';
+import Transcriber, { WitRateLimitError } from './util/transcriber';
 import { updateAudioCount } from './sql/tables/audio-count';
 import { isDatabaseAvailable } from './sql/database-availability';
 import { RewardCooldown } from './cooldown';
@@ -25,12 +23,19 @@ interface voiceConnection {
 }
 interface transcriberData {
     transcript: {
-        text: string;
+        text?: string;
     };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call
 const transcriber = new Transcriber(process.env.WITAI_KEY);
+let transcriptionDisabledWarningLogged = false;
+function warnIfTranscriptionDisabled() {
+    if (transcriber.enabled || transcriptionDisabledWarningLogged) return;
+    transcriptionDisabledWarningLogged = true;
+    console.warn(`Voice transcription disabled: ${transcriber.disabledMessage ?? 'Wit.ai is unavailable.'}`);
+}
+warnIfTranscriptionDisabled();
 const timeout = 900_000; // Timeout in milliseconds 
 const guildConnections: { [key: string]: GuildConnection; } = {};
 const speakingTimeout = 100;
@@ -162,7 +167,8 @@ function joinVoice(voiceConnection: voiceConnection, client: Client) {
     };
 
     // Add event listener on receiving voice input
-    connection.receiver.speaking.on('start', (userId) => {
+    if (transcriber.enabled) connection.receiver.speaking.on('start', (userId) => {
+        if (!transcriber.enabled) return;
 
         // Add timeout to prevent multiple voice activations from same user
         if (userSpeakingTimeout.has(userId)) return;
@@ -178,28 +184,13 @@ function joinVoice(voiceConnection: voiceConnection, client: Client) {
         // Return if speaker is a bot
         if (user.bot) return;
 
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
         transcriber.listen(connection.receiver, userId, user).then((data: transcriberData) => {
-
-            // Send rate limited message and return
-            if (Object.keys(data.transcript).length === 0) {
-                if (isRateLimited === false) {
-                    isRateLimited = true;
-                    if (voiceLogChannel) {
-                        voiceLogChannel.send(`${time(new Date(), 'T')} Rate limited. Try again in 1 minute.`)
-                            .then((message) => { rateLimitedMessage = message; }).catch(console.error);
-                    }
-                }
-                return;
-            }
-
-            // Process text
             isRateLimited = false;
             if (rateLimitedMessage) {
                 rateLimitedMessage.delete().catch(console.error);
                 rateLimitedMessage = null;
             }
-            if (!data.transcript.text) return; // Return if no text
+            if (!data.transcript.text) return;
             const text = data.transcript.text.toLowerCase();
             const username = user.username;
 
@@ -238,6 +229,22 @@ function joinVoice(voiceConnection: voiceConnection, client: Client) {
             if (audio) {
                 playAudioFile(audio, userId, guildId);
                 void audioRewardCooldown.reward(userId);
+            }
+        }).catch((error: unknown) => {
+            if (!transcriber.enabled) {
+                warnIfTranscriptionDisabled();
+                return;
+            }
+            if (!(error instanceof WitRateLimitError)) {
+                console.error(error);
+                return;
+            }
+            if (isRateLimited === false) {
+                isRateLimited = true;
+                if (voiceLogChannel) {
+                    voiceLogChannel.send(`${time(new Date(), 'T')} Rate limited. Try again in 1 minute.`)
+                        .then((message) => { rateLimitedMessage = message; }).catch(console.error);
+                }
             }
         });
     });
