@@ -95,18 +95,34 @@ function joinVoicePlayAudio(input: ChatInputCommandInteraction | Message | Voice
     const audioPath = join(__dirname, `../audio/${audio}.mp3`);
     if (!existsSync(audioPath)) return false;
 
-    if (input.member instanceof GuildMember && input.guild && input.member.voice.channel) {
-        const voiceConnection = {
-            channelId: input.member.voice.channel.id,
-            guildId: input.guild.id,
-            adapterCreator: input.guild.voiceAdapterCreator
-        };
-        joinVoice(voiceConnection, input.client);
-        playAudioFile(audio, input.member.id, input.guild.id);
-        return true;
+    const details = getVoiceJoinDetails(input);
+    if (!details) return false;
+    joinVoice(details.connection, details.client);
+    playAudioFile(audio, details.userId, details.connection.guildId);
+    return true;
+}
+
+function joinVoiceCall(input: ChatInputCommandInteraction): boolean {
+    const details = getVoiceJoinDetails(input);
+    if (!details) return false;
+    joinVoice(details.connection, details.client);
+    return true;
+}
+
+function getVoiceJoinDetails(input: ChatInputCommandInteraction | Message | VoiceState) {
+    if (!(input.member instanceof GuildMember) || !input.guild || !input.member.voice.channel) {
+        return undefined;
     }
 
-    return false;
+    return {
+        connection: {
+            channelId: input.member.voice.channel.id,
+            guildId: input.guild.id,
+            adapterCreator: input.guild.voiceAdapterCreator,
+        },
+        client: input.client,
+        userId: input.member.id,
+    };
 }
 
 function playAudioFile(audioFile: string, userId: string, guildId: string) {
@@ -243,4 +259,4 @@ function joinVoice(voiceConnection: voiceConnection, client: Client) {
     });
 }
 
-export { initVoiceLogChannel, disconnectVoice, isInGuildVoice, joinVoicePlayAudio };
+export { initVoiceLogChannel, disconnectVoice, isInGuildVoice, joinVoiceCall, joinVoicePlayAudio };

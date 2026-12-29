@@ -1,4 +1,5 @@
 import play from './play';
+import join from './join';
 import roll from './roll';
 import rollFor from './roll-for';
 import disperse from './disperse/disperse';
@@ -25,6 +26,7 @@ import setUserIntro from './set-user-intro';
 
 const commandExecute = {
     [play.name]: play.execute,
+    [join.name]: join.execute,
     [roll.name]: roll.execute,
     [rollFor.name]: rollFor.execute,
     [disperse.name]: disperse.execute,
@@ -58,6 +60,7 @@ const commandAutocomplete = {
 
 const commandBuilders = [
     play.commandBuilder,
+    join.commandBuilder,
     roll.commandBuilder,
     rollFor.commandBuilder,
     disperse.commandBuilder,
