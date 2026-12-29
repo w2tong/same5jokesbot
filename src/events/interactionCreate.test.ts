@@ -5,6 +5,7 @@ import {
     markDatabaseAvailable,
     markDatabaseUnavailable,
 } from '../sql/database-availability';
+import { createMockChatInputInteraction } from '../tests/mockDiscord';
 import interactionCreate from './interactionCreate';
 
 jest.mock('../commands/commands', () => ({
@@ -35,42 +36,9 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
-function chatInputInteraction(
-    commandName: string,
-    options: {
-        deferred?: boolean;
-        replied?: boolean;
-        inGuild?: boolean;
-        isThread?: boolean;
-        permissions?: bigint[];
-    } = {},
-) {
-    const permissions = new Set(options.permissions ?? [
-        PermissionFlagsBits.ViewChannel,
-        PermissionFlagsBits.SendMessages,
-    ]);
-    return {
-        commandName,
-        deferred: options.deferred ?? false,
-        replied: options.replied ?? false,
-        inGuild: () => options.inGuild ?? true,
-        appPermissions: {
-            has: jest.fn((permission: bigint) => permissions.has(permission)),
-        },
-        channel: {
-            isThread: () => options.isThread ?? false,
-        },
-        isChatInputCommand: () => true,
-        isAutocomplete: () => false,
-        reply: jest.fn().mockResolvedValue(undefined),
-        editReply: jest.fn().mockResolvedValue(undefined),
-        followUp: jest.fn().mockResolvedValue(undefined),
-    };
-}
-
 test('replies clearly and skips database commands when database is unavailable', async () => {
     markDatabaseUnavailable();
-    const interaction = chatInputInteraction('disperse');
+    const interaction = createMockChatInputInteraction({ commandName: 'disperse' });
 
     await interactionCreate(interaction as unknown as Interaction);
 
@@ -83,7 +51,7 @@ test('replies clearly and skips database commands when database is unavailable',
 
 test('allows database-independent commands while database is unavailable', async () => {
     markDatabaseUnavailable();
-    const interaction = chatInputInteraction('roll');
+    const interaction = createMockChatInputInteraction({ commandName: 'roll' });
 
     await interactionCreate(interaction as unknown as Interaction);
 
@@ -94,8 +62,7 @@ test('allows database-independent commands while database is unavailable', async
 test('allows static tax information while the database is unavailable', async () => {
     markDatabaseUnavailable();
     const interaction = {
-        ...chatInputInteraction('tax'),
-        options: { getSubcommand: () => 'info' },
+        ...createMockChatInputInteraction({ commandName: 'tax', subcommand: 'info' }),
     };
 
     await interactionCreate(interaction as unknown as Interaction);
@@ -105,7 +72,8 @@ test('allows static tax information while the database is unavailable', async ()
 });
 
 test('rejects death rolls when the bot cannot send messages in the channel', async () => {
-    const interaction = chatInputInteraction('death-roll', {
+    const interaction = createMockChatInputInteraction({
+        commandName: 'death-roll',
         permissions: [PermissionFlagsBits.ViewChannel],
     });
 
@@ -119,7 +87,8 @@ test('rejects death rolls when the bot cannot send messages in the channel', asy
 });
 
 test('allows commands that do not require bot channel access', async () => {
-    const interaction = chatInputInteraction('roll', {
+    const interaction = createMockChatInputInteraction({
+        commandName: 'roll',
         permissions: [],
     });
 
@@ -129,7 +98,8 @@ test('allows commands that do not require bot channel access', async () => {
 });
 
 test('requires thread send permission for death rolls invoked in threads', async () => {
-    const interaction = chatInputInteraction('death-roll', {
+    const interaction = createMockChatInputInteraction({
+        commandName: 'death-roll',
         isThread: true,
         permissions: [
             PermissionFlagsBits.ViewChannel,
@@ -144,7 +114,10 @@ test('requires thread send permission for death rolls invoked in threads', async
 
 test('marks the database unavailable and edits a deferred reply after a connection failure', async () => {
     dbCommand.mockRejectedValue(new Error('NJS-047: pool does not exist'));
-    const interaction = chatInputInteraction('disperse', { deferred: true });
+    const interaction = createMockChatInputInteraction({
+        commandName: 'disperse',
+        deferred: true,
+    });
 
     await interactionCreate(interaction as unknown as Interaction);
 

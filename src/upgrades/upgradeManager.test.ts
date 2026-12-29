@@ -4,12 +4,9 @@ import * as upgradesSql from '../sql/tables/upgrades';
 import * as upgradePurchase from '../sql/upgrade-purchase';
 import { emptyUserUpgrades, loadUpgrades, upgrade, userUpgrades } from './upgradeManager';
 import { upgrades } from './upgrades';
+import { createMockDiscordUser } from '../tests/mockDiscord';
 
-const user = {
-    id: 'user-id',
-    username: 'username',
-    displayAvatarURL: () => 'https://example.com/avatar.png',
-} as unknown as User;
+const user = createMockDiscordUser('user-id', 'username') as unknown as User;
 
 const getDailyCoins = jest.spyOn(dailyCoinsSql, 'getDailyCoins');
 const getAllUpgrades = jest.spyOn(upgradesSql, 'getAllUpgrades');

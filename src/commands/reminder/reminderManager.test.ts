@@ -1,8 +1,9 @@
-import { ChannelType, Client, DiscordAPIError, TextChannel } from 'discord.js';
+import { Client, DiscordAPIError, TextChannel } from 'discord.js';
 import schedule from 'node-schedule';
 import * as remindersTable from '../../sql/tables/reminders';
 import * as discordUtil from '../../util/discordUtil';
 import * as databaseAvailability from '../../sql/database-availability';
+import { createMockTextChannel } from '../../tests/mockDiscord';
 import { cancelReminder, loadReminders, newReminder } from './reminderManager';
 
 jest.mock('node-schedule', () => ({
@@ -36,12 +37,9 @@ const scheduleJobMock = schedule.scheduleJob as jest.MockedFunction<typeof sched
 const cancelJobMock = schedule.cancelJob as jest.MockedFunction<typeof schedule.cancelJob>;
 
 const client = {} as Client;
-const sendMock = jest.fn().mockResolvedValue(undefined);
-const channel = {
-    id: 'channel-id',
-    type: ChannelType.GuildText,
-    send: sendMock,
-} as unknown as TextChannel;
+const mockChannel = createMockTextChannel('channel-id');
+const channel = mockChannel as unknown as TextChannel;
+const sendMock = mockChannel.send;
 
 type MockScheduledJob = {
     name: string;

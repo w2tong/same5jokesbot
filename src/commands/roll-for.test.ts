@@ -1,5 +1,6 @@
 import { MessageFlags } from 'discord.js';
 import roll from '../util/roll';
+import { createMockButtonInteraction } from '../tests/mockDiscord';
 import rollFor from './roll-for';
 
 jest.mock('../util/roll', () => ({
@@ -129,24 +130,14 @@ describe('roll-for command', () => {
 
         await rollFor.execute(harness.interaction as never);
 
-        const firstInteraction = {
-            customId: 'roll-for',
-            user: { id: 'user-1' },
-            reply: jest.fn().mockResolvedValue(undefined),
-            update: jest.fn().mockResolvedValue(undefined)
-        };
+        const firstInteraction = createMockButtonInteraction('user-1', 'roll-for');
         harness.handlers.collect?.(firstInteraction);
         await flushPromises();
 
         expect(mockedRoll).toHaveBeenCalledWith(1, 100);
         expect(firstInteraction.update).toHaveBeenCalledTimes(1);
 
-        const secondInteraction = {
-            customId: 'roll-for',
-            user: { id: 'user-1' },
-            reply: jest.fn().mockResolvedValue(undefined),
-            update: jest.fn().mockResolvedValue(undefined)
-        };
+        const secondInteraction = createMockButtonInteraction('user-1', 'roll-for');
         harness.handlers.collect?.(secondInteraction);
         await flushPromises();
 
@@ -168,12 +159,7 @@ describe('roll-for command', () => {
         await rollFor.execute(harness.interaction as never);
 
         for (const userId of ['user-1', 'user-2', 'user-3']) {
-            const buttonInteraction = {
-                customId: 'roll-for',
-                user: { id: userId },
-                reply: jest.fn().mockResolvedValue(undefined),
-                update: jest.fn().mockResolvedValue(undefined)
-            };
+            const buttonInteraction = createMockButtonInteraction(userId, 'roll-for');
             harness.handlers.collect?.(buttonInteraction);
             await flushPromises();
         }
@@ -222,12 +208,7 @@ describe('roll-for command', () => {
         await rollFor.execute(harness.interaction as never);
 
         for (let index = 0; index < 300; index++) {
-            const buttonInteraction = {
-                customId: 'roll-for',
-                user: { id: `user-${index}` },
-                reply: jest.fn().mockResolvedValue(undefined),
-                update: jest.fn().mockResolvedValue(undefined)
-            };
+            const buttonInteraction = createMockButtonInteraction(`user-${index}`, 'roll-for');
             harness.handlers.collect?.(buttonInteraction);
             await flushPromises();
 

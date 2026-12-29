@@ -4,18 +4,11 @@ import * as discordUtil from '../util/discordUtil';
 import * as dailyCompletion from '../sql/daily-completion';
 import { markDatabaseAvailable } from '../sql/database-availability';
 import { lotteryEmitter } from '../commands/lottery/lotteryManager';
+import { createMockDiscordUser } from '../tests/mockDiscord';
 import * as dailyManager from './dailyManager';
 
-const user = {
-    id: '123456789012345678',
-    username: 'username',
-    displayAvatarURL: () => 'https://example.com/avatar.png',
-} as unknown as User;
-const inactiveUser = {
-    id: '223456789012345678',
-    username: 'inactive-user',
-    displayAvatarURL: () => 'https://example.com/avatar.png',
-} as unknown as User;
+const user = createMockDiscordUser('123456789012345678', 'username') as unknown as User;
+const inactiveUser = createMockDiscordUser('223456789012345678', 'inactive-user') as unknown as User;
 const client = {} as Client;
 const channel = {
     isTextBased: () => true,

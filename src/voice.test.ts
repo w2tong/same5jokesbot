@@ -3,6 +3,7 @@ import {
     MockMemberShape,
     MockVoiceConnection,
     createMockVoiceConnection,
+    createMockDiscordUser,
     createMockVoiceInput,
     createMockVoicePlayer,
 } from './tests/mockDiscord';
@@ -196,11 +197,7 @@ test('ignores bot users and unknown users', () => {
     connection.receiver.speaking.emit('start', 'unknown');
 
     const botInput = setupGuild('guild-2', 'bot-user');
-    botInput.input.client.users.cache.set('bot-user', {
-        id: 'bot-user',
-        bot: true,
-        username: 'Bot',
-    });
+    botInput.input.client.users.cache.set('bot-user', createMockDiscordUser('bot-user', 'Bot', true));
     botInput.connection.receiver.speaking.emit('start', 'bot-user');
 
     expect(mockListen).not.toHaveBeenCalled();
