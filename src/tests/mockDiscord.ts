@@ -10,6 +10,108 @@ import {
     ChannelType,
     GuildEmoji,
 } from 'discord.js';
+import { EventEmitter } from 'node:events';
+
+interface MockVoicePlayer extends EventEmitter {
+    state: { status: 'idle' | 'playing'; };
+    play: jest.Mock;
+    stop: jest.Mock;
+    off: jest.Mock;
+    once: jest.Mock;
+}
+
+interface MockVoiceConnection extends EventEmitter {
+    receiver: {
+        speaking: EventEmitter;
+    };
+    subscribe: jest.Mock;
+    destroy: jest.Mock;
+}
+
+interface MockMemberShape {
+    id: string;
+    voice: { channel: { id: string; } | null; };
+}
+
+interface MockUserShape {
+    id: string;
+    bot: boolean;
+    username: string;
+}
+
+function createMockGuildMember<T extends MockMemberShape>(
+    MemberConstructor: new () => T,
+    userId = 'user-1',
+    channelId: string | null = 'channel-1',
+): T {
+    const member = new MemberConstructor();
+    Object.assign(member, {
+        id: userId,
+        voice: { channel: channelId ? { id: channelId } : null },
+    });
+    return member;
+}
+
+function createMockDiscordUser(
+    userId = 'user-1',
+    username = 'TestUser',
+    bot = false,
+): MockUserShape {
+    return { id: userId, username, bot };
+}
+
+function createMockDiscordClient(users: MockUserShape[] = [createMockDiscordUser()]) {
+    return {
+        users: {
+            cache: new Map(users.map(user => [user.id, user])),
+        },
+    };
+}
+
+function createMockChatInputInteraction(member: unknown, audio: string | null = null) {
+    return {
+        member,
+        options: {
+            getString: jest.fn().mockReturnValue(audio),
+        },
+        reply: jest.fn().mockResolvedValue(undefined),
+    };
+}
+
+function createMockVoicePlayer(): MockVoicePlayer {
+    const player = new EventEmitter() as MockVoicePlayer;
+    player.state = { status: 'idle' };
+    player.play = jest.fn(() => {
+        player.state.status = 'playing';
+    });
+    player.stop = jest.fn(() => {
+        player.state.status = 'idle';
+    });
+    return player;
+}
+
+function createMockVoiceConnection(): MockVoiceConnection {
+    const connection = new EventEmitter() as MockVoiceConnection;
+    connection.receiver = { speaking: new EventEmitter() };
+    connection.subscribe = jest.fn();
+    connection.destroy = jest.fn();
+    return connection;
+}
+
+function createMockVoiceInput(
+    MemberConstructor: new () => MockMemberShape,
+    guildId = 'guild-1',
+    userId = 'user-1',
+) {
+    return {
+        member: createMockGuildMember(MemberConstructor, userId),
+        guild: {
+            id: guildId,
+            voiceAdapterCreator: 'adapter',
+        },
+        client: createMockDiscordClient([createMockDiscordUser(userId)]),
+    };
+}
 
 export default class MockDiscord {
     private client!: Client;
@@ -219,3 +321,17 @@ export default class MockDiscord {
         ]) as Message;
     }
 }
+
+export {
+    MockMemberShape,
+    MockUserShape,
+    MockVoiceConnection,
+    MockVoicePlayer,
+    createMockDiscordClient,
+    createMockDiscordUser,
+    createMockGuildMember,
+    createMockChatInputInteraction,
+    createMockVoiceConnection,
+    createMockVoiceInput,
+    createMockVoicePlayer,
+};
