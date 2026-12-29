@@ -108,13 +108,14 @@ test('captures, converts, and sends a user transcript to Wit.ai', async () => {
     expect(options.method).toBe('POST');
     expect(new Headers(options.headers).get('authorization')).toBe('Bearer wit-token');
     expect(new Headers(options.headers).get('content-type')).toBe('audio/wav');
-    expect(Buffer.isBuffer(options.body)).toBe(true);
-    if (!Buffer.isBuffer(options.body)) throw new Error('Wit.ai request body was not a Buffer.');
-    expect(options.body.toString('ascii', 0, 4)).toBe('RIFF');
-    expect(options.body.readUInt32LE(4)).toBe(options.body.length - 8);
-    expect(options.body.readUInt32LE(24)).toBe(16_000);
-    expect(options.body.readUInt32LE(40)).toBe(testPcm.length);
-    expect(options.body.subarray(44)).toEqual(testPcm);
+    expect(options.body).toBeInstanceOf(ArrayBuffer);
+    if (!(options.body instanceof ArrayBuffer)) throw new Error('Wit.ai request body was not an ArrayBuffer.');
+    const body = Buffer.from(options.body);
+    expect(body.toString('ascii', 0, 4)).toBe('RIFF');
+    expect(body.readUInt32LE(4)).toBe(body.length - 8);
+    expect(body.readUInt32LE(24)).toBe(16_000);
+    expect(body.readUInt32LE(40)).toBe(testPcm.length);
+    expect(body.subarray(44)).toEqual(testPcm);
 });
 
 test('uses the final transcript when Wit.ai returns multiple JSON records', async () => {

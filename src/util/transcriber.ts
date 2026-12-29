@@ -57,7 +57,14 @@ function encodeWav(pcm: Buffer): Buffer {
     header.writeUInt16LE(16, 34);
     header.write('data', 36);
     header.writeUInt32LE(pcm.length, 40);
-    return Buffer.concat([header, pcm]);
+    const wav = Buffer.allocUnsafe(header.length + pcm.length);
+    for (let index = 0; index < header.length; index++) {
+        wav[index] = header[index];
+    }
+    for (let index = 0; index < pcm.length; index++) {
+        wav[header.length + index] = pcm[index];
+    }
+    return wav;
 }
 
 function readFfmpegOutput(child: ChildProcessWithoutNullStreams): Promise<Buffer> {
@@ -85,7 +92,15 @@ function readFfmpegOutput(child: ChildProcessWithoutNullStreams): Promise<Buffer
                 reject(new Error(`FFmpeg exited unsuccessfully (code ${code}, signal ${signal}).`));
                 return;
             }
-            resolve(Buffer.concat(chunks));
+            const output = Buffer.allocUnsafe(length);
+            let offset = 0;
+            for (const chunk of chunks) {
+                for (let index = 0; index < chunk.length; index++) {
+                    output[offset + index] = chunk[index];
+                }
+                offset += chunk.length;
+            }
+            resolve(output);
         });
     });
 }
@@ -232,6 +247,8 @@ class Transcriber {
         }
 
         const wav = await convertToWav(receiver, userId);
+        const requestBody = new ArrayBuffer(wav.length);
+        new Uint8Array(requestBody).set(wav);
         const response = await fetch('https://api.wit.ai/speech?v=20230215', {
             method: 'POST',
             headers: {
@@ -239,7 +256,7 @@ class Transcriber {
                 'Content-Type': 'audio/wav',
                 Accept: 'application/vnd.wit.20230215+json',
             },
-            body: wav,
+            body: requestBody,
         });
 
         if (!response.ok) {
