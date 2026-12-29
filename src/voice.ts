@@ -27,7 +27,6 @@ interface transcriberData {
     };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call
 const transcriber = new Transcriber(process.env.WITAI_KEY);
 let transcriptionDisabledWarningLogged = false;
 function warnIfTranscriptionDisabled() {
