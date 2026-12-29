@@ -31,21 +31,12 @@ afterEach(() => {
     else process.env.CLIENT_ID = originalClientId;
 });
 
-test('registers the join command globally', async () => {
+test('registers commands globally exactly once', async () => {
     await registerCommands();
 
+    expect(mockPut).toHaveBeenCalledTimes(1);
     const [route, options] = mockPut.mock.calls[0];
     expect(route).toBe(Routes.applicationCommands('test-client-id'));
-    expect(options.body).toEqual(expect.arrayContaining([
-        expect.objectContaining({name: 'join'}),
-    ]));
-});
-
-test('registers guild commands to update existing guilds immediately', async () => {
-    await registerCommands('test-guild-id');
-
-    const [route, options] = mockPut.mock.calls[0];
-    expect(route).toBe(Routes.applicationGuildCommands('test-client-id', 'test-guild-id'));
     expect(options.body).toEqual(expect.arrayContaining([
         expect.objectContaining({name: 'join'}),
     ]));

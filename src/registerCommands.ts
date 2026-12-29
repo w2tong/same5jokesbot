@@ -3,13 +3,7 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 import { commandBuilders } from './commands/commands';
 
-function getCommandsRoute(clientId: string, guildId?: string) {
-    return guildId
-        ? Routes.applicationGuildCommands(clientId, guildId)
-        : Routes.applicationCommands(clientId);
-}
-
-async function registerCommands(guildId?: string) {
+async function registerCommands() {
     const token = process.env.BOT_TOKEN;
     const clientId = process.env.CLIENT_ID;
     if (!token || !clientId) {
@@ -17,14 +11,13 @@ async function registerCommands(guildId?: string) {
     }
 
     const commands = commandBuilders.map(command => command.toJSON());
-    const scope = guildId ? ` for guild ${guildId}` : '';
-    console.log(`Registering ${commands.length} application commands${scope}.`);
+    console.log(`Registering ${commands.length} global application commands.`);
     const rest = new REST({ version: '9' }).setToken(token);
-    await rest.put(getCommandsRoute(clientId, guildId), {
+    await rest.put(Routes.applicationCommands(clientId), {
         body: commands,
     });
 
-    console.log(`Successfully registered ${commands.length} application commands${scope}.`);
+    console.log(`Successfully registered ${commands.length} global application commands.`);
 }
 
 export default registerCommands;
