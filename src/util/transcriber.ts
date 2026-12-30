@@ -1,6 +1,6 @@
 import { ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
-import { Readable } from 'node:stream';
+import { PassThrough, Readable } from 'node:stream';
 import { EndBehaviorType } from '@discordjs/voice';
 import type { User } from 'discord.js';
 import ffmpegPath from 'ffmpeg-static';
@@ -16,7 +16,11 @@ type TranscriberData = {
 };
 
 const maxAudioBytes = 20 * 1024 * 1024;
-const silenceDuration = 1_000;
+const silenceDuration = 500;
+const maxRecordingSeconds = 19;
+// Decoded audio: 48 kHz, stereo, 16-bit
+const maxDecodedBytes = maxRecordingSeconds * 48_000 * 2 * 2;
+const requestTimeout = 10_000;
 
 function normalizeAccessToken(accessToken: string | undefined): string | undefined {
     const token = accessToken?.trim().replace(/^Bearer\s+/i, '');
@@ -141,10 +145,50 @@ async function convertToWav(receiver: TranscriberReceiver, userId: string): Prom
     ]);
     ffmpeg.stderr.resume();
     const output = readFfmpegOutput(ffmpeg);
-    const [, pcm] = await Promise.all([
-        pipeline(opusStream, decoder, ffmpeg.stdin),
-        output,
-    ]);
+
+    const pcmInput = new PassThrough();
+    let decodedBytes = 0;
+
+    const stopRecording = () => {
+        opusStream.unpipe(decoder);
+        opusStream.destroy();
+        decoder.destroy();
+    };
+    const finish = () => {
+        if (pcmInput.writableEnded) return;
+        pcmInput.end();
+        stopRecording();
+    };
+    const fail = (error: Error) => {
+        pcmInput.destroy(error);
+        stopRecording();
+    };
+
+    decoder.on('data', (chunk: Buffer) => {
+        if (pcmInput.writableEnded) return;
+        const part = chunk.subarray(0, maxDecodedBytes - decodedBytes);
+        decodedBytes += part.length;
+        pcmInput.write(part);
+        if (decodedBytes >= maxDecodedBytes) finish();
+    });
+    decoder.once('end', finish);
+    decoder.once('error', fail);
+    opusStream.once('error', fail);
+    // covers a stream that is destroyed before it ends
+    opusStream.once('close', () => {
+        if (!decoder.destroyed && !decoder.writableEnded) decoder.end();
+    });
+    opusStream.pipe(decoder);
+
+    let pcm: Buffer;
+    try {
+        [, pcm] = await Promise.all([
+            pipeline(pcmInput, ffmpeg.stdin),
+            output,
+        ]);
+    } finally {
+        stopRecording();
+    }
 
     if (pcm.length === 0) {
         throw new Error('FFmpeg produced no audio data.');
@@ -257,6 +301,7 @@ class Transcriber {
                 Accept: 'application/vnd.wit.20230215+json',
             },
             body: requestBody,
+            signal: AbortSignal.timeout(requestTimeout)
         });
 
         if (!response.ok) {

@@ -55,9 +55,9 @@ function createMockChild(output: Buffer, exitCode = 0): ChildProcessWithoutNullS
 const mockFetch = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>();
 const testPcm = Buffer.alloc(320, 1);
 
-function createReceiver(): TranscriberReceiver & {subscribe: jest.Mock} {
+function createReceiver(): TranscriberReceiver & { subscribe: jest.Mock; } {
     return {
-        subscribe: jest.fn<Readable, [string, {end: {behavior: EndBehaviorType; duration: number}}]>(
+        subscribe: jest.fn<Readable, [string, { end: { behavior: EndBehaviorType; duration: number; }; }]>(
             () => Readable.from([Buffer.from('opus-audio')]),
         ),
     };
@@ -82,16 +82,16 @@ afterEach(() => {
 
 test('captures, converts, and sends a user transcript to Wit.ai', async () => {
     const receiver = createReceiver();
-    const user = {id: 'user-1'} as User;
+    const user = { id: 'user-1' } as User;
     const transcriber = new Transcriber('  Bearer wit-token  ');
 
     await expect(transcriber.listen(receiver, 'user-1', user)).resolves.toEqual({
-        transcript: {text: 'hello', intents: []},
+        transcript: { text: 'hello', intents: [] },
         user,
     });
 
     expect(receiver.subscribe).toHaveBeenCalledWith('user-1', {
-        end: {behavior: EndBehaviorType.AfterSilence, duration: 1_000},
+        end: { behavior: EndBehaviorType.AfterSilence, duration: 500 },
     });
     expect(mockDecoder).toHaveBeenCalledWith({
         frameSize: 960,
@@ -126,7 +126,7 @@ test('uses the final transcript when Wit.ai returns multiple JSON records', asyn
     } as Response);
 
     await expect(new Transcriber('wit-token').listen(createReceiver(), 'user-1', {} as User))
-        .resolves.toMatchObject({transcript: {text: 'hello', intents: []}});
+        .resolves.toMatchObject({ transcript: { text: 'hello', intents: [] } });
 });
 
 test('parses a pretty-printed Wit.ai response', async () => {
@@ -137,7 +137,7 @@ test('parses a pretty-printed Wit.ai response', async () => {
     } as Response);
 
     await expect(new Transcriber('wit-token').listen(createReceiver(), 'user-1', {} as User))
-        .resolves.toMatchObject({transcript: {text: 'hello', intents: []}});
+        .resolves.toMatchObject({ transcript: { text: 'hello', intents: [] } });
 });
 
 test('rejects if the Wit.ai key is missing without subscribing to voice', async () => {
