@@ -28,6 +28,8 @@
     "dev": "nodemon src/index.ts",
     "remove-commands": "ts-node src/removeCommands.ts",
     "test": "jest",
+    "lint": "eslint src --ext .ts",
+    "typecheck": "tsc --noEmit",
     "sim": "ts-node src/simulateCasino.ts"
   },
   "repository": {
