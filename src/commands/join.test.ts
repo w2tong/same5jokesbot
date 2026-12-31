@@ -22,7 +22,7 @@ test('registers the join slash command', () => {
 
 test('confirms that the bot joined the user voice channel', async () => {
     const interaction = createMockChatInputInteraction();
-    joinVoiceCallMock.mockReturnValue(true);
+    joinVoiceCallMock.mockReturnValue('joined');
 
     await join.execute(interaction as unknown as ChatInputCommandInteraction);
 
@@ -35,12 +35,24 @@ test('confirms that the bot joined the user voice channel', async () => {
 
 test('asks the user to join a voice channel when no channel is available', async () => {
     const interaction = createMockChatInputInteraction();
-    joinVoiceCallMock.mockReturnValue(false);
+    joinVoiceCallMock.mockReturnValue('no-channel');
 
     await join.execute(interaction as unknown as ChatInputCommandInteraction);
 
     expect(interaction.reply).toHaveBeenCalledWith({
         content: 'You must join a voice channel before using this command.',
+        flags: MessageFlags.Ephemeral,
+    });
+});
+
+test('returns an error when the bot cannot join the user voice channel', async () => {
+    const interaction = createMockChatInputInteraction();
+    joinVoiceCallMock.mockReturnValue('not-joinable');
+
+    await join.execute(interaction as unknown as ChatInputCommandInteraction);
+
+    expect(interaction.reply).toHaveBeenCalledWith({
+        content: 'I can\'t join your current voice channel. Make sure it isn\'t full and that I have permission to connect.',
         flags: MessageFlags.Ephemeral,
     });
 });

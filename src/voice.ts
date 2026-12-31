@@ -106,11 +106,14 @@ function joinVoicePlayAudio(input: ChatInputCommandInteraction | Message | Voice
     return true;
 }
 
-function joinVoiceCall(input: ChatInputCommandInteraction): boolean {
+type JoinVoiceCallResult = 'joined' | 'no-channel' | 'not-joinable';
+
+function joinVoiceCall(input: ChatInputCommandInteraction): JoinVoiceCallResult {
     const details = getVoiceJoinDetails(input);
-    if (!details) return false;
+    if (!details) return 'no-channel';
+    if (!details.joinable) return 'not-joinable';
     joinVoice(details.connection, details.client);
-    return true;
+    return 'joined';
 }
 
 function getVoiceJoinDetails(input: ChatInputCommandInteraction | Message | VoiceState) {
@@ -126,6 +129,7 @@ function getVoiceJoinDetails(input: ChatInputCommandInteraction | Message | Voic
         },
         client: input.client,
         userId: input.member.id,
+        joinable: input.member.voice.channel.joinable,
     };
 }
 
@@ -265,4 +269,4 @@ function joinVoice(voiceConnection: voiceConnection, client: Client) {
     });
 }
 
-export { initVoiceLogChannel, disconnectVoice, isInGuildVoice, joinVoiceCall, joinVoicePlayAudio };
+export { initVoiceLogChannel, disconnectVoice, isInGuildVoice, joinVoiceCall, joinVoicePlayAudio, JoinVoiceCallResult };

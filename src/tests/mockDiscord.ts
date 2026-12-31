@@ -31,7 +31,7 @@ interface MockVoiceConnection extends EventEmitter {
 
 interface MockMemberShape {
     id: string;
-    voice: { channel: { id: string; } | null; };
+    voice: { channel: { id: string; joinable: boolean; } | null; };
 }
 
 interface MockUserShape {
@@ -49,7 +49,7 @@ function createMockGuildMember<T extends MockMemberShape>(
     const member = new MemberConstructor();
     Object.assign(member, {
         id: userId,
-        voice: { channel: channelId ? { id: channelId } : null },
+        voice: { channel: channelId ? { id: channelId, joinable: true } : null },
     });
     return member;
 }

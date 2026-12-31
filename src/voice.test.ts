@@ -52,7 +52,7 @@ jest.mock('discord.js', () => ({
     ChannelType: { GuildText: 0 },
     GuildMember: class GuildMember {
         id = '';
-        voice: { channel: { id: string; } | null; } = { channel: null };
+        voice: { channel: { id: string; joinable: boolean; } | null; } = { channel: null };
     },
     bold: (text: string) => `**${text}**`,
     time: () => '<time>',
@@ -201,7 +201,7 @@ test('joins a voice channel without playing an audio clip', () => {
     mockJoinVoiceChannel.mockClear();
     mockCreateAudioResource.mockClear();
 
-    expect(joinVoiceCall(input as never)).toBe(true);
+    expect(joinVoiceCall(input as never)).toBe('joined');
 
     expect(mockJoinVoiceChannel).toHaveBeenCalledWith({
         channelId: 'channel-1',
@@ -227,7 +227,16 @@ test('does not join when the user is not in a voice channel', () => {
     input.member.voice.channel = null;
     mockJoinVoiceChannel.mockClear();
 
-    expect(joinVoiceCall(input as never)).toBe(false);
+    expect(joinVoiceCall(input as never)).toBe('no-channel');
+    expect(mockJoinVoiceChannel).not.toHaveBeenCalled();
+});
+
+test('does not join when the user voice channel is not joinable', () => {
+    const { input } = setupGuild();
+    input.member.voice.channel = { id: 'channel-1', joinable: false };
+    mockJoinVoiceChannel.mockClear();
+
+    expect(joinVoiceCall(input as never)).toBe('not-joinable');
     expect(mockJoinVoiceChannel).not.toHaveBeenCalled();
 });
 
