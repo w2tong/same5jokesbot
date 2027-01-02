@@ -29,6 +29,29 @@ interface MockVoiceConnection extends EventEmitter {
     destroy: jest.Mock;
 }
 
+interface MockVoiceChannelShape {
+    id: string;
+    type: ChannelType;
+    guild: { afkChannelId: string | null; };
+    members: {
+        size: number;
+        has: (id: string) => boolean;
+        values: () => IterableIterator<string>;
+    };
+}
+
+interface MockVoiceStateOptions {
+    guildId?: string;
+    afkChannelId?: string | null;
+    oldChannelId?: string | null;
+    newChannelId?: string | null;
+    oldChannel?: MockVoiceChannelShape;
+    newChannel?: MockVoiceChannelShape;
+    userId?: string;
+    isBot?: boolean;
+    fatRoleId?: string;
+}
+
 interface MockMemberShape {
     id: string;
     voice: { channel: { id: string; joinable: boolean; } | null; };
@@ -175,6 +198,66 @@ function createMockVoiceConnection(): MockVoiceConnection {
     connection.subscribe = jest.fn();
     connection.destroy = jest.fn();
     return connection;
+}
+
+function createMockVoiceChannel(
+    id: string,
+    memberIds: string[] = [],
+    afkChannelId: string | null = 'afk',
+): MockVoiceChannelShape {
+    return {
+        id,
+        type: ChannelType.GuildVoice,
+        guild: { afkChannelId },
+        members: {
+            size: memberIds.length,
+            has: (memberId: string) => memberIds.includes(memberId),
+            values: () => memberIds.values(),
+        },
+    };
+}
+
+function createMockVoiceState(options: MockVoiceStateOptions = {}) {
+    const guildId = options.guildId ?? 'guild-1';
+    const afkChannelId = options.afkChannelId === undefined ? 'afk' : options.afkChannelId;
+    const guild = {
+        id: guildId,
+        afkChannelId,
+        channels: {
+            cache: {
+                forEach: (callback: (channel: unknown) => void) => {
+                    if (options.oldChannel) callback(options.oldChannel);
+                    if (options.newChannel && options.newChannel !== options.oldChannel) {
+                        callback(options.newChannel);
+                    }
+                },
+            },
+        },
+    };
+    const member = {
+        id: options.userId ?? 'user-1',
+        user: { bot: options.isBot ?? false },
+        roles: {
+            cache: {
+                some: (callback: (role: { id: string; }) => boolean) =>
+                    callback({ id: options.fatRoleId ?? 'normal-role' }),
+            },
+        },
+    };
+
+    const oldState = {
+        channelId: options.oldChannelId ?? null,
+        channel: options.oldChannel,
+        guild,
+        member,
+    };
+    const newState = {
+        channelId: options.newChannelId ?? null,
+        channel: options.newChannel,
+        guild,
+        member,
+    };
+    return { oldState, newState };
 }
 
 function createMockVoiceInput(
@@ -406,6 +489,8 @@ export {
     MockUserShape,
     MockVoiceConnection,
     MockVoicePlayer,
+    MockVoiceChannelShape,
+    MockVoiceStateOptions,
     createMockDiscordClient,
     createMockDiscordUser,
     createMockGuildMember,
@@ -415,5 +500,7 @@ export {
     createMockTextChannel,
     createMockVoiceConnection,
     createMockVoiceInput,
+    createMockVoiceChannel,
+    createMockVoiceState,
     createMockVoicePlayer,
 };
